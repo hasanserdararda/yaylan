@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Yaylan: süspansiyon parkuru</title>
+<meta name="claude:search" content="Tarayıcıda çalışan 3B offroad süspansiyon simülatörü. Farklı sertlikte araçlarla engel parkurlarında sürülür; yay, amortisör, lastik basıncı, ağırlık merkezi ve onlarca ayar canlı değişir. Parkur editörü, arazi şekillendirme, ağır çekim ve kilitlenebilir kameralar içerir.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
+<header id="top">
+  <strong>Yaylan</strong>
+  <label>Araç <select id="car"></select></label>
+  <label>Parkur <select id="course"></select></label>
+  <button id="bReset" title="R">Düzelt</button><button id="bStart" title="Backspace">Başa dön</button>
+  <button id="bEdit" title="Tab">Parkur yap</button><button id="bNet">Arkadaşla oyna</button><button id="bHelp" title="H">Tuşlar</button><button id="bPanel">Ayarlar</button>
+</header>
+<div id="tags"></div><ol id="peers" hidden></ol><div id="count" role="status"></div>
+<div id="lap"></div><div id="toast" role="status"></div>
+<aside id="panel"><nav id="tabs"></nav><div id="body"></div><p id="tip">Bir ayarın üzerine gel, ne işe yaradığı burada yazsın.</p></aside>
+<aside id="edit" hidden></aside>
+<section id="dash">
+  <canvas id="tele" width="560" height="396" aria-label="Süspansiyon ve denge göstergesi"></canvas>
+  <div id="drv">
+    <div id="spd"><b id="kmh">0</b><span>km/h</span><i id="gear">1</i><div id="rpm"><u></u></div></div>
+    <div class="row" id="spdModes"></div>
+    <label class="sl"><span>Hedef hız</span><input id="target" type="range" min="1" max="150" step="1"><output id="targetO"></output></label>
+    <label class="sl"><span>Gaz gücü</span><input id="gas" type="range" min="5" max="100" step="5"><output id="gasO"></output></label>
+    <div class="row" id="stModes"></div>
+    <label class="sl"><span>Kademe</span><input id="step" type="range" min="1" max="20" step="1"><output id="stepO"></output></label>
+    <div id="wheel"><u></u><output id="stO"></output></div>
+  </div>
+  <div id="trac"></div>
+</section>
+<div id="cams"></div>
+<div id="touch"><button data-k="a">◀</button><button data-k="d">▶</button><button data-k="s">Fren</button><button data-k="w">Gaz</button></div>
+<dialog id="help"><h2>Tuşlar</h2><dl id="keys"></dl><button id="hClose">Sürmeye başla</button></dialog>
+<dialog id="net"><h2>Arkadaşla oyna</h2>
+  <div id="nOut"><label>Adın<input id="nName" type="text" maxlength="16" autocomplete="off" placeholder="Sürücü"></label>
+    <section><h3>Yeni oda</h3><p>Seçtiğin parkurda oda açılır. Çıkan linki arkadaşına gönderirsin.</p><button id="nOpen" class="on">Oda aç</button></section>
+    <section><h3>Odaya katıl</h3><p>Arkadaşının verdiği 5 karakterli kodu yaz.</p><div class="row"><input id="nCodeIn" type="text" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Oda kodu" placeholder="Kod"><button id="nJoin" class="on">Katıl</button></div></section></div>
+  <div id="nIn" hidden><p>Oda kodu</p><output id="nCode"></output><div class="row"><input id="nLink" type="text" readonly aria-label="Oda linki"><button id="nCopy">Linki kopyala</button></div><p id="nFile" hidden>Oyunu bilgisayarındaki dosyadan açtın, bu yüzden link yok. Arkadaşın aynı oyunu açıp bu kodu yazabilir.</p>
+    <ul id="nList"></ul><button id="nRace" class="on">Yarışı başlat</button><p id="nWait" hidden>Haritayı ve yarışı odayı açan yönetir.</p><button id="nLeave">Odadan çık</button></div>
+  <p id="nMsg" role="status"></p><button id="nClose">Oyuna dön</button></dialog>
+<p id="load">3B kitaplığı yükleniyor. Uzun sürerse internet bağlantını kontrol et.</p>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+window.THREE = THREE;
+for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'carbody', 'view', 'app', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js`; s.onload = ok; s.onerror = no; document.body.append(s); });
+document.getElementById('load').remove();
+</script></body></html>

@@ -1,0 +1,261 @@
+// Görüntü: arazi ve engel ağları, araç modelleri, kamera, toz, kuvvet okları.
+'use strict';
+// B-spline yükseklik: world.js Terrain.height ile aynı formül
+const GL_H = `
+uniform highp sampler2D hTex; uniform sampler2D cTex, rTex; uniform vec3 uT; // uT: hücre sayısı, hücre boyu, yarı kenar
+vec3 hAt(vec2 p){ vec2 u=clamp((p+uT.z)/uT.y,0.,uT.x), c=clamp(floor(u+.5),1.,uT.x-1.), s=u-c;
+ vec3 a=vec3(.5*(.5-s.x)*(.5-s.x),.75-s.x*s.x,.5*(.5+s.x)*(.5+s.x)), b=vec3(.5*(.5-s.y)*(.5-s.y),.75-s.y*s.y,.5*(.5+s.y)*(.5+s.y)), da=vec3(s.x-.5,-2.*s.x,s.x+.5), db=vec3(s.y-.5,-2.*s.y,s.y+.5);
+ vec3 o=vec3(0.); ivec2 k=ivec2(c); for(int j=0;j<3;j++){ vec3 h=vec3(texelFetch(hTex,k+ivec2(-1,j-1),0).r,texelFetch(hTex,k+ivec2(0,j-1),0).r,texelFetch(hTex,k+ivec2(1,j-1),0).r); float q=dot(a,h); o+=vec3(q*b[j],dot(da,h)*b[j],q*db[j]); } return vec3(o.x,o.yz/uT.y); }
+vec2 rAt(vec2 p){ vec2 q=texture2D(rTex,(p+uT.z)/(2.*uT.z)).rg; return vec2(q.r*.6-.1,q.g); }
+`;
+const ONE_N = 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'; // yaprağın iki yüzü aynı ışığı alsın
+const AMB = 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.26,.3,.34);'; // gölgede gök ışığı
+const QUAL = { oto: { n: 'Otomatik', pr: 1.5, sh: 2048, grass: 1, half: true }, dusuk: { n: 'Hızlı', pr: 0.8, sh: 1024, grass: 0, half: true }, orta: { n: 'Dengeli', pr: 1.1, sh: 2048, grass: 0.6, half: true }, yuksek: { n: 'Güzel', pr: 2, sh: 2048, grass: 1, half: false } };
+// Lastik: her köşe, fiziğin o yönde ölçtüğü ezilme kadar içeri çekilir; yanak dışa bombelenir
+const TYRE_GL = `uniform highp sampler2D dTex; uniform float uA; uniform vec3 uG; varying float vR; // uG: yarıçap, genişlik, jant yarıçapı
+float dep(float a,float x){ float t=a*7.6394373, i=floor(t), f=t-i, y=clamp((x/uG.y+.5)*4.-.5,0.,3.), j=floor(y), g=y-j; ivec2 p=ivec2(int(mod(i,48.)),int(j)), q=ivec2(int(mod(i+1.,48.)),int(j)); int j1=min(3,int(j)+1); return mix(mix(texelFetch(dTex,p,0).r,texelFetch(dTex,q,0).r,f),mix(texelFetch(dTex,ivec2(p.x,j1),0).r,texelFetch(dTex,ivec2(q.x,j1),0).r,f),g); }
+vec3 tyreP(vec3 v){ float c=cos(uA), s=sin(uA); vec2 q=vec2(v.y*c-v.z*s,v.y*s+v.z*c); float r=length(q), a=atan(q.x,q.y); if(a<0.) a+=6.2831853; float d=min(max(dep(a,v.x),0.),(uG.x-uG.z)*.94), k=clamp((r-uG.z)/(uG.x-uG.z),0.,1.);
+ float b=0.; for(int i=-3;i<=3;i++) b+=max(dep(mod(a+float(i)*.13+6.2831853,6.2831853),sign(v.x)*uG.y*.4),0.); b/=7.; float nr=r-d*k; q*=nr/max(r,1e-4); float x=v.x+sign(v.x)*b*.62*sin(3.14159*min(k,.96))*smoothstep(.35,1.,abs(v.x)/(uG.y*.5)); return vec3(x,q); }
+`;
+const hook = (m, key, u, f) => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); f(sh); }; m.customProgramCacheKey = () => key; return m; };
+const rep = (sh, w, a, b) => { sh[w] = sh[w].replace(`#include <${a}>`, b); };
+
+class View {
+  constructor(canvas, world) {
+    this.world = world; this.cv = canvas; const T = THREE;
+    this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 0.92;
+    this.scale = 1; this.q = 'oto'; this.sc = new T.Scene(); this.sc.fog = new T.Fog(0xb9cfd6, 75, 260);
+    this.cam = new T.PerspectiveCamera(55, 1, 0.08, 700);
+    const s = this.sun = new T.DirectionalLight(0xffecc8, 3.3); s.castShadow = true; Object.assign(s.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 20, far: 110 }); s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03; this.sc.add(s, s.target);
+    this.noise(); this.sky();
+    // engeller: üç yönden doku + ince kabartma
+    this.mat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }), 'obj', { nTex: { value: this.nTex } }, sh => {
+      sh.vertexShader = 'varying vec3 vW; varying vec3 vWN;\n' + sh.vertexShader; rep(sh, 'vertexShader', 'begin_vertex', '#include <begin_vertex>\n vW=(modelMatrix*vec4(position,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
+      sh.fragmentShader = 'varying vec3 vW; varying vec3 vWN; uniform sampler2D nTex;\n' + sh.fragmentShader; rep(sh, 'fragmentShader', 'color_fragment', '#include <color_fragment>\n vec3 bw=pow(abs(normalize(vWN)),vec3(4.)); bw/=bw.x+bw.y+bw.z; vec4 nz=texture2D(nTex,vW.zy*.55)*bw.x+texture2D(nTex,vW.xz*.55)*bw.y+texture2D(nTex,vW.xy*.55)*bw.z; diffuseColor.rgb*=.62+.76*nz.b;');
+      rep(sh, 'fragmentShader', 'normal_fragment_maps', '#include <normal_fragment_maps>\n { vec2 g=(nz.rg-.5)*1.1; normal=normalize(normal+mat3(viewMatrix)*(vec3(0.,g.y,g.x)*bw.x+vec3(g.x,0.,g.y)*bw.y+vec3(g.x,g.y,0.)*bw.z)); }');
+    });
+    this.terr = null; this.stat = null; this.dynM = []; this.gates = []; this.cars = []; this.arrows = []; this.showF = false; this.xray = false;
+    for (let i = 0; i < 8; i++) { const a = new T.ArrowHelper(new T.Vector3(0, 1, 0), new T.Vector3(), 1, i % 2 ? 0xffe14a : 0xff4a3c, 0.16, 0.1); a.visible = false; a.line.material.depthTest = a.cone.material.depthTest = false; a.renderOrder = 9; this.sc.add(a); this.arrows.push(a); }
+    const ND = this.nd = 260, dg = new T.BufferGeometry(); this.dA = { p: new Float32Array(ND * 3), c: new Float32Array(ND * 4), s: new Float32Array(ND) }; dg.setAttribute('position', new T.BufferAttribute(this.dA.p, 3)); dg.setAttribute('aC', new T.BufferAttribute(this.dA.c, 4)); dg.setAttribute('aS', new T.BufferAttribute(this.dA.s, 1));
+    this.dust = new T.Points(dg, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 800 } }, vertexShader: 'attribute vec4 aC; attribute float aS; uniform float uH; varying vec4 vC; void main(){ vC=aC; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(260.,aS*uH*projectionMatrix[1][1]*.5/-m.z); }', fragmentShader: 'varying vec4 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=vC.a>1.?step(d,.8):vC.a*smoothstep(1.,.1,d); if(a<.01)discard; gl_FragColor=vec4(vC.rgb,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); this.dust.frustumCulled = false; this.dust.renderOrder = 5; this.dp = Array.from({ length: ND }, () => ({ l: 0, p: [0, 0, 0], v: [0, 0, 0] })); this.di = 0; this.sc.add(this.dust);
+    this.sel = new T.Box3Helper(new T.Box3(), 0xff8a3c); this.sel.visible = false; this.sc.add(this.sel);
+    this.ring = new T.Mesh(new T.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff8a3c, depthTest: false, transparent: true })); this.ring.visible = false; this.sc.add(this.ring);
+    this.ghost = new T.Group(); this.sc.add(this.ghost); this.ray = new T.Raycaster();
+    this.C = { mode: 'takip', yaw: 0, pitch: 0.28, dist: 7, lock: false, zlock: false, fov: 55, soft: 0.35, idle: 9, base: 0, focus: [0, 0, 0], wheel: 1, tilt: 0.5 };
+    this.off = [0, 0]; this.setQ('oto'); addEventListener('resize', () => this.resize());
+  }
+  resize() { const w = innerWidth, h = innerHeight; const pr = Math.min(devicePixelRatio, QUAL[this.q].pr) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.dust.material.uniforms.uH.value = h * pr; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+
+  setQ(q) { this.q = QUAL[q] ? q : 'oto'; const Q = QUAL[this.q]; this.scale = 1; this.ceil = 1; this.ema = 0; this.slow = this.fast = 0; const m = this.sun.shadow; if (m.mapSize.x !== Q.sh) { m.mapSize.set(Q.sh, Q.sh); m.map?.dispose(); m.map = null; } this.r.shadowMap.autoUpdate = !Q.half; this.r.shadowMap.needsUpdate = true; if (this.tuft) { this.tuft.count = Math.round(14000 * Q.grass); this.peb.count = Math.round(1800 * Math.max(0.25, Q.grass)); } this.resize(); }
+  // kare süresi uzarsa çözünürlüğü düşürür, rahatlarsa yavaşça geri açar
+  adapt(ms) {
+    if (this.q !== 'oto' || ms > 200) return; this.ema = this.ema ? this.ema * 0.95 + ms * 0.05 : ms; const s = ms / 1000;
+    if (this.ema > 19.5) { this.fast = 0; if ((this.slow += s) > 0.8 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale * 0.86); this.ceil = this.scale * 1.08; this.slow = 0; this.ema = 0; this.resize(); } }
+    else { this.slow = 0; if ((this.fast += s) > 8 && this.scale < 1) { this.scale = Math.min(1, Math.max(this.ceil, this.scale * 1.06)); this.fast = -20; this.resize(); } }
+  }
+  noise() { // döşenebilir gürültü: RG kabartma eğimi, B ton
+    const N = 256, H = new Float32Array(N * N), R = rng(5); let amp = 1, tot = 0;
+    for (let f = 4; f <= 128; f *= 2) { const g = Float32Array.from({ length: f * f }, () => R()), k = N / f; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = x / k | 0, j = y / k | 0; let u = x / k - i, v = y / k - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const i1 = (i + 1) % f, j1 = (j + 1) % f; H[x + y * N] += amp * ((g[i + j * f] * (1 - u) + g[i1 + j * f] * u) * (1 - v) + (g[i + j1 * f] * (1 - u) + g[i1 + j1 * f] * u) * v); } tot += amp; amp *= 0.62; }
+    const d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = x + y * N, a = H[(x + 1) % N + y * N] - H[(x + N - 1) % N + y * N], b = H[x + (y + 1) % N * N] - H[x + (y + N - 1) % N * N]; d[k * 4] = clamp(128 - a * 260, 0, 255); d[k * 4 + 1] = clamp(128 - b * 260, 0, 255); d[k * 4 + 2] = clamp((H[k] / tot - 0.5) * 420 + 128, 0, 255); d[k * 4 + 3] = 255; }
+    const t = this.nTex = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  }
+  sky() {
+    const T = THREE, m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: this.dU = { nTex: { value: this.nTex }, uB: { value: 0 } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D nTex; uniform float uB; void main(){ vec3 n=normalize(d); float h=max(n.y,0.); vec3 c=mix(vec3(.50,.64,.69),vec3(.11,.27,.52),pow(h,.55)); float s=max(dot(n,normalize(vec3(34.,52.,-26.))),0.); c+=vec3(1.,.72,.4)*(pow(s,8.)*.16+pow(s,900.)*9.);
+      if(n.y>.015){ vec2 p=n.xz/(n.y+.12); float k=texture2D(nTex,p*.055).b*.65+texture2D(nTex,p*.17+.3).b*.35; c=mix(c,vec3(1.,.97,.92)*.95,smoothstep(.55,.8,k)*smoothstep(.015,.2,n.y)*.8); } if(n.y<0.) c=mix(c,mix(vec3(.24,.2,.15),vec3(.50,.64,.69),uB),smoothstep(0.,-.12,n.y)); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+    const dome = this.dome = new T.Mesh(new T.SphereGeometry(400, 32, 20), m); dome.frustumCulled = false; dome.renderOrder = -1; const e = new T.Scene(), d2 = new T.Mesh(new T.SphereGeometry(50, 32, 20), m); e.add(d2); const pm = new T.PMREMGenerator(this.r); this.sc.environment = pm.fromScene(e, 0.03, 0.1, 100).texture; this.sc.environmentIntensity = 0.75; pm.dispose(); this.sc.add(dome);
+  }
+  // zemin: seyrek uzak ağ + aracın çevresinde 10 cm'lik sık ağ. Yükseklik, renk ve izler ekran kartında okunur
+  buildTerrain() {
+    const t = this.world.terrain, n = t.n, T = THREE, first = !this.U; for (const k of ['hT', 'cT', 'rT']) this[k]?.dispose();
+    this.hT = new T.DataTexture(t.h, n + 1, n + 1, T.RedFormat, T.FloatType); this.hT.needsUpdate = true; this.cD = new Uint8Array(n * n * 4); this.cT = new T.DataTexture(this.cD, n, n); this.cT.colorSpace = T.SRGBColorSpace; this.cT.magFilter = this.cT.minFilter = T.LinearFilter;
+    this.rD = new Uint8Array(t.rn * t.rn * 2); for (let i = 0; i < this.rD.length; i += 2) this.rD[i] = 43; this.rT = new T.DataTexture(this.rD, t.rn, t.rn, T.RGFormat); this.rT.magFilter = this.rT.minFilter = T.LinearFilter; this.rT.unpackAlignment = 1; this.rT.needsUpdate = true; t.dirty = [];
+    const U = this.U || (this.U = { hTex: {}, cTex: {}, rTex: {}, nTex: { value: this.nTex }, uT: { value: new T.Vector3() }, uC: { value: new T.Vector2() }, uW: { value: this.wet || 0 } }); U.hTex.value = this.hT; U.cTex.value = this.cT; U.rTex.value = this.rT; U.uT.value.set(n, t.cell, t.half);
+    if (first) {
+      const mk = near => hook(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), 'ter' + near, U, sh => {
+        sh.vertexShader = GL_H + 'uniform vec2 uC; varying vec2 vP, vS;\n' + sh.vertexShader;
+        rep(sh, 'vertexShader', 'beginnormal_vertex', near ? 'vec2 wp=position.xz+uC; vec3 hh=hAt(wp); vec3 objectNormal=normalize(vec3(-hh.y,1.,-hh.z)); vP=wp; vS=vec2(hh.x,objectNormal.y);' : 'vec2 wp=position.xz*uT.z; vec3 hh=hAt(wp); vec3 objectNormal=normalize(vec3(-hh.y,1.,-hh.z)); vP=wp; vS=vec2(hh.x,objectNormal.y);');
+        rep(sh, 'vertexShader', 'begin_vertex', near ? 'vec3 transformed=vec3(wp.x,hh.x-rAt(wp).x-step(7.95,max(abs(position.x),abs(position.z)))*.12,wp.y);' : 'vec3 transformed=vec3(wp.x,hh.x,wp.y);');
+        sh.fragmentShader = 'uniform sampler2D cTex,rTex,nTex; uniform vec3 uT; uniform vec2 uC; uniform float uW; varying vec2 vP, vS; float gRo; vec2 rAt(vec2 p){ vec2 q=texture2D(rTex,(p+uT.z)/(2.*uT.z)).rg; return vec2(q.r*.6-.1,q.g); }\n' + sh.fragmentShader;
+        rep(sh, 'fragmentShader', 'color_fragment', (near ? '' : 'vec2 ed=abs(vP-uC); if(max(ed.x,ed.y)<7.6) discard;\n') + `vec4 nA=texture2D(nTex,vP*.035), nB=texture2D(nTex,vP*.31), nC=texture2D(nTex,vP*1.7); vec2 rr=rAt(vP); vec4 cc=texture2D(cTex,(vP+(nA.rg-.5)*1.6+(nB.rg-.5)*.9+uT.z)/(2.*uT.z));
+          diffuseColor.rgb=cc.rgb*(.55+.42*nA.b+.3*nB.b+.22*nC.b); float gr=smoothstep(.96,1.,cc.a); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,1.02,.7),gr*nB.b*.7); diffuseColor.rgb*=1.-rr.y*.5; gRo=mix(cc.a,cc.a*.72,rr.y); float st=smoothstep(.8,.62,vS.y); if(st>0.){ vec4 r1=texture2D(nTex,vec2(vP.x+vP.y*.7,vS.x*1.7+vP.x*.29-vP.y*.19)*.03), r2=texture2D(nTex,vec2(vP.x-vP.y*.8,vS.x*1.3)*.21), r3=texture2D(nTex,vec2(vP.x+vP.y,vS.x)*.9); vec3 rk=mix(vec3(.17,.145,.125),vec3(.42,.375,.32),clamp(r1.b*.75+r2.b*.4,0.,1.))*(.6+.45*r2.b+.35*r3.b)*(.94+.08*sin((vS.x+vP.x*.17-vP.y*.11)*1.6+r1.r*14.+r2.r*4.)); diffuseColor.rgb=mix(diffuseColor.rgb,rk,st*.9); gRo=mix(gRo,.9,st); } if(uW>0.){ float pd=smoothstep(.5,.62,nA.r+(nB.b-.5)*.25+rr.y*.12)*uW; diffuseColor.rgb*=1.-.38*uW-.2*pd; gRo=mix(gRo,.09,max(uW*.45,pd*.95)); }`);
+        rep(sh, 'fragmentShader', 'roughnessmap_fragment', 'float roughnessFactor=gRo;');
+        rep(sh, 'fragmentShader', 'normal_fragment_maps', `{ float e=uT.z/1024.; vec2 g=vec2(rAt(vP+vec2(e,0.)).x-rAt(vP-vec2(e,0.)).x,rAt(vP+vec2(0.,e)).x-rAt(vP-vec2(0.,e)).x)/(2.*e); vec2 b=((nB.rg-.5)*.55+(nC.rg-.5)*.6)*smoothstep(.08,.6,gRo)*(1.-rr.y*.5); normal=normalize(normal+mat3(viewMatrix)*vec3(g.x+b.x,0.,g.y+b.y)); }`);
+      });
+      const far = new T.PlaneGeometry(2, 2, 160, 160).rotateX(-Math.PI / 2), nr = new T.PlaneGeometry(16, 16, 160, 160).rotateX(-Math.PI / 2); this.terr = new T.Mesh(far, mk(false)); this.patch = new T.Mesh(nr, mk(true)); for (const m of [this.terr, this.patch]) { m.receiveShadow = true; m.frustumCulled = false; this.sc.add(m); }
+      this.plants();
+    }
+    const big = n > 200, seg = big ? n : 160; if (this.terr.geometry.parameters.widthSegments !== seg) { this.terr.geometry.dispose(); this.terr.geometry = new T.PlaneGeometry(2, 2, seg, seg).rotateX(-Math.PI / 2); }
+    this.sc.fog.near = big ? 170 : 75; this.sc.fog.far = big ? 680 : 260; if (big && !this.vista) this.makeVista(); if (this.vista) this.vista.visible = big; this.dU.uB.value = big ? 1 : 0;
+    this.updTerrain();
+  }
+  makeVista() { // büyük haritada dalgalı ova, orman lekeleri ve uzak sıradağlar
+    const T = THREE, g = this.vista = new T.Group(), nz = noise2(12), P = [], C = [], I = [], m = 256, k = 26, a = new T.Color(0x7f9a4e), f = new T.Color(0x4d6638), b = new T.Color(0x7d7a74), w = new T.Color(0xe6ebee), c = new T.Color();
+    for (let j = 0; j <= k; j++) for (let i = 0; i <= m; i++) { const t = i / m * 2 * Math.PI, x = Math.sin(t), z = Math.cos(t), sq = 158.5 / Math.max(Math.abs(x), Math.abs(z)), u = j / k, rr = sq + (600 - sq) * u ** 1.25, X = x * rr, Z = z * rr, rd = 1 - Math.abs(nz(X / 135 + 9, Z / 135) - 0.5) * 2.6, q = nz(X / 26 + 30, Z / 26), far = smooth(270, 460, rr) * smooth(610, 520, rr), h = ova(X, Z) - (j ? 0.1 : 0.35) + far * (8 + 150 * Math.max(0, rd) ** 1.7 * (0.35 + nz(X / 170, Z / 170)) + 13 * q); P.push(X, h, Z); c.copy(a).lerp(f, smooth(0.5, 0.62, nz(X / 38, Z / 38)) * smooth(0, 0.08, u) * 0.8).lerp(b, smooth(22, 60, h + q * 26)).lerp(w, smooth(82, 118, h + q * 34)); const s = 0.8 + 0.4 * nz(X / 11, Z / 11); C.push(c.r * s, c.g * s, c.b * s); if (i < m && j < k) { const s = j * (m + 1) + i; I.push(s, s + m + 1, s + 1, s + 1, s + m + 1, s + m + 2); } }
+    const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('color', new T.Float32BufferAttribute(C, 3)); G.setIndex(I); G.computeVertexNormals(); const M = new T.Mesh(G, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })); M.frustumCulled = false; g.add(M); this.sc.add(g);
+  }
+  plants() { // ot ve çakıl: konumlar aracın çevresinde döner durur, hepsi iki çizim
+    const T = THREE, R = rng(77), mk = (geo, N, L, mask, col, key, size) => {
+      const g = new T.InstancedBufferGeometry(); g.index = geo.index; g.attributes = { ...geo.attributes }; g.setAttribute('aI', new T.InstancedBufferAttribute(Float32Array.from({ length: N * 4 }, (_, i) => i % 4 < 2 ? R() * L : R()), 4)); g.instanceCount = N;
+      const m = hook(new T.MeshLambertMaterial({ side: key === 'ot' ? T.DoubleSide : T.FrontSide }), key, this.U, sh => {
+        sh.vertexShader = GL_H + 'uniform vec2 uC; attribute vec4 aI; varying vec3 vK;\n' + sh.vertexShader; rep(sh, 'vertexShader', 'beginnormal_vertex', `vec2 wp=mod(aI.xy-uC,${L}.)+uC-${L / 2}.; wp=mod(aI.xy-uC+${L / 2}.,${L}.)+uC-${L / 2}.; vec3 hh=hAt(wp); vec3 objectNormal=${key === 'ot' ? 'normalize(vec3(-hh.y,1.,-hh.z)+normal*.35)' : 'normal'};`);
+        rep(sh, 'vertexShader', 'begin_vertex', `vec4 cc=texture2D(cTex,(wp+uT.z)/(2.*uT.z)); vec2 rr=rAt(wp); float a=aI.z*6.283, k=(${mask})*(.45+.75*aI.w)*(1.-smoothstep(${L * 0.36},${L * 0.49},distance(wp,uC)))*${size}; if(max(abs(wp.x),abs(wp.y))>uT.z)k=0.; vec3 q=position*k; q.y*=1.-rr.y*1.4*${key === 'ot' ? 1 : 0}.; q.y=max(q.y,-.02); vec3 transformed=vec3(wp.x+q.x*cos(a)+q.z*sin(a),hh.x-rr.x+q.y,wp.y-q.x*sin(a)+q.z*cos(a)); vK=cc.rgb*${col};`);
+        sh.fragmentShader = 'varying vec3 vK;\n' + sh.fragmentShader; rep(sh, 'fragmentShader', 'emissivemap_fragment', AMB); if (key === 'ot') rep(sh, 'fragmentShader', 'normal_fragment_begin', ONE_N); rep(sh, 'fragmentShader', 'color_fragment', 'diffuseColor.rgb=vK;');
+      });
+      const q = new T.Mesh(g, m); q.frustumCulled = false; q.receiveShadow = true; this.sc.add(q); return Object.defineProperty(q, 'count', { set(v) { g.instanceCount = v; q.visible = v > 0; } });
+    };
+    const P = [], N = []; for (let b = 0; b < 6; b++) { const a = b / 6 * 6.283, c = Math.cos(a), s = Math.sin(a), h = 0.13 + R() * 0.12, l = 0.05 + R() * 0.08; P.push(c * 0.02 - s * 0.012, 0, s * 0.02 + c * 0.012, c * 0.02 + s * 0.012, 0, s * 0.02 - c * 0.012, c * (0.02 + l), h, s * (0.02 + l)); for (let i = 0; i < 3; i++) N.push(c, 0.3, s); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+    this.tuft = mk(g, 14000, 36, 'smoothstep(.96,.995,cc.a)', 'mix(vec3(.75,.85,.6),vec3(1.5,1.35,.8),aI.w)*(.45+position.y*4.)', 'ot', '1.'); const st = new T.IcosahedronGeometry(0.026, 1); this.peb = mk(st, 1800, 30, '1.-smoothstep(.015,.03,abs(cc.a-.93))', '(.6+.6*aI.w)*vec3(.9,.95,1.05)', 'cakil', '(aI.w>.85?1.7:.7)');
+    this.setQ(this.q);
+  }
+  updTerrain() {
+    const t = this.world.terrain, d = this.cD, c = new THREE.Color(), rough = [0.93, 1, 0.88, 0.42, 0.8, 0.12, 0.85, 0.82]; for (let i = 0; i < t.s.length; i++) { const s = t.s[i], h = SURF[s].col; d[i * 4] = h >> 16; d[i * 4 + 1] = h >> 8 & 255; d[i * 4 + 2] = h & 255; d[i * 4 + 3] = rough[s] * 255; } this.hT.needsUpdate = this.cT.needsUpdate = true;
+  }
+  flushRuts() { // yalnızca değişen dikdörtgeni gönder
+    const t = this.world.terrain, D = t.dirty; if (!D.length) return; let [a, b, c, d] = [1e9, 1e9, 0, 0]; for (const q of D) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); } t.dirty = []; const n = t.rn, w = c - a, h = d - b; if (w <= 0 || h <= 0) return;
+    for (let j = b; j < d; j++) for (let i = a; i < c; i++) { const k = i + j * n; this.rD[k * 2] = clamp((t.rut[k] + 0.1) / 0.6 * 255 + 0.5, 0, 255); this.rD[k * 2 + 1] = t.trk[k]; }
+    const gl = this.r.getContext(), tx = this.r.properties.get(this.rT).__webglTexture; if (!tx || w * h > 600000) { this.rT.needsUpdate = true; return; }
+    this.r.state.activeTexture(gl.TEXTURE0); this.r.state.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, n); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, a); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, b); gl.texSubImage2D(gl.TEXTURE_2D, 0, a, b, w, h, gl.RG, gl.UNSIGNED_BYTE, this.rD); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); this.r.state.unbindTexture();
+  }
+  // yüzleri birleştirir; geniş açılı kenarlar yumuşak, keskin kenarlar sert gölgelenir
+  partGeo(polys, col, O = { P: [], C: [], N: [] }, M = null, tag = null, ob = null, crease = 0.72) {
+    const c = new THREE.Color(col), v = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), key = p => Math.round(p[0] * 500) + ',' + Math.round(p[1] * 500) + ',' + Math.round(p[2] * 500), map = new Map();
+    for (const f of polys) { if (!f.n) { A.set(...f.v[1]).sub(v.set(...f.v[0])); B.set(...f.v[2]).sub(v); A.cross(B).normalize(); f.n = A.toArray(); } for (const p of f.v) { const k = key(p); map.has(k) ? map.get(k).push(f.n) : map.set(k, [f.n]); } }
+    const R = M && new THREE.Matrix3().setFromMatrix4(M);
+    for (const f of polys) { const nn = f.v.map(p => { let x = 0, y = 0, z = 0; for (const n of map.get(key(p))) if (n[0] * f.n[0] + n[1] * f.n[1] + n[2] * f.n[2] > crease) { x += n[0]; y += n[1]; z += n[2]; } return [x, y, z]; }); for (let i = 1; i < f.v.length - 1; i++) { for (const w of [0, i, i + 1]) { v.set(...f.v[w]); if (M) v.applyMatrix4(M); O.P.push(v.x, v.y, v.z); v.set(...nn[w]); if (R) v.applyMatrix3(R); v.normalize(); O.N.push(v.x, v.y, v.z); O.C.push(c.r, c.g, c.b); } tag && tag.push(ob); } }
+    return O;
+  }
+  geo(O) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(O.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(O.C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(O.N, 3)); return g; }
+  addG(O, g, col, M) { // three geometrisini kendi normalleriyle ekle
+    if (M) g.applyMatrix4(M); const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(col); for (const x of q.attributes.position.array) O.P.push(x); for (const x of q.attributes.normal.array) O.N.push(x); for (let i = 0; i < q.attributes.position.count; i++) O.C.push(c.r, c.g, c.b); return O;
+  }
+  treeGeo(kind) { // birim boyda ağaç: 0-1 çam, 2 yapraklı
+    const T = THREE, O = { P: [], C: [], N: [] }, R = rng(kind * 9 + 4), tri = (a, b, c, n, col) => { O.P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { O.N.push(...n); O.C.push(col.r, col.g, col.b); } }; this.addG(O, new T.CylinderGeometry(0.012, 0.036, 0.96, 8).translate(0, 0.46, 0), 0x5a4030);
+    if (kind < 2) for (let k = 0; k < 13; k++) { const y = 0.17 + k * 0.063, r = 0.5 * Math.pow(1 - (y - 0.12) / 0.93, 0.8) * (0.86 + R() * 0.2), m = 9; for (let b = 0; b < m; b++) { const a = (b + R() * 0.7) / m * 6.283 + k, c = Math.cos(a), s = Math.sin(a), l = r * (0.8 + R() * 0.3), w = l * 0.32, dy = 0.07 + 0.05 * R(), col = new T.Color([0x2f5637, 0x3f6540][kind]).multiplyScalar(0.75 + R() * 0.6), mid = [c * l * 0.55, y - dy * 0.25, s * l * 0.55], tip = [c * l, y - dy, s * l], n = [c * 0.5, 0.8, s * 0.5]; tri([0, y + 0.035, 0], [mid[0] - s * w, mid[1] - 0.025, mid[2] + c * w], mid, n, col); tri([0, y + 0.035, 0], mid, [mid[0] + s * w, mid[1] - 0.025, mid[2] - c * w], n, col); tri(mid, [mid[0] - s * w, mid[1] - 0.025, mid[2] + c * w], tip, n, col); tri(mid, tip, [mid[0] + s * w, mid[1] - 0.025, mid[2] - c * w], n, col); } }
+    else for (let i = 0; i < 230; i++) { const a = R() * 6.283, u = R() * 2 - 1, q = Math.sqrt(1 - u * u), rr = 0.75 + R() * 0.25, n = [Math.cos(a) * q, u, Math.sin(a) * q], p = [n[0] * 0.46 * rr, 0.66 + u * 0.3 * rr, n[2] * 0.46 * rr], col = new T.Color(0x5b7a35).multiplyScalar(0.65 + (u + 1) * 0.25 + R() * 0.25), d = () => [p[0] + (R() - 0.5) * 0.24, p[1] + (R() - 0.5) * 0.14, p[2] + (R() - 0.5) * 0.24]; tri(d(), d(), d(), n, col); tri(d(), d(), d(), n, col); }
+    return this.geo(O);
+  }
+  buildObjs() {
+    const T = THREE, W = this.world; for (const m of [this.stat, ...this.dynM.map(d => d.m), ...this.gates.map(d => d.m)]) if (m) { this.sc.remove(m); m.geometry && m.geometry.dispose(); } for (const m of this.trees || []) { this.sc.remove(m); m.dispose(); }
+    this.dynM = []; this.gates = []; this.trees = []; const O = { P: [], C: [], N: [] }, tag = [], TR = [[], [], []];
+    for (const ob of W.objs) {
+      const M = new T.Matrix4().makeRotationY(ob.yaw).setPosition(ob.x, ob.y, ob.z); if (ob.type === 'agac') { TR[ob.id % 3].push(ob); continue; }
+      for (const p of ob.parts) if (!p.dyn) this.partGeo(p.polys, p.color, O, M, tag, ob); else { const m = new T.Mesh(this.geo(this.partGeo(p.polys, p.color)), this.mat); m.castShadow = m.receiveShadow = true; m.userData.ob = ob; this.sc.add(m); this.dynM.push({ m, p }); }
+      if (ob.type === 'kapi') { const g = { P: [], C: [], N: [] }; for (const s of [-1, 1]) { this.addG(g, new T.CylinderGeometry(0.07, 0.09, ob.h + 2.5, 14).translate(s * ob.w / 2, ob.h / 2 - 1.25, 0), 0xffffff); this.addG(g, new T.CylinderGeometry(0.24, 0.3, 0.3, 16).translate(s * ob.w / 2, 0.1, 0), 0x777777); } this.addG(g, new T.BoxGeometry(ob.w, 0.55, 0.05).translate(0, ob.h - 0.3, 0), 0xffffff); for (let i = 0; i < 8; i++) this.addG(g, new T.BoxGeometry(ob.w / 16, 0.14, 0.06).translate(-ob.w / 2 + (i + 0.5 + (i % 2 ? 0 : 0)) * ob.w / 8, ob.h - 0.5, 0), 0x222222); const m = new T.Mesh(this.geo(g), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, color: 0x4f8f97 })); m.applyMatrix4(M); m.castShadow = true; m.userData.ob = ob; this.sc.add(m); this.gates.push({ m, ob }); }
+    }
+    this.tg ||= [0, 1, 2].map(k => this.treeGeo(k)); this.tm ||= hook(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'yaprak', {}, sh => { rep(sh, 'fragmentShader', 'normal_fragment_begin', ONE_N); rep(sh, 'fragmentShader', 'emissivemap_fragment', AMB); });
+    TR.forEach((L, k) => { if (!L.length) return; const m = new T.InstancedMesh(this.tg[k], this.tm, L.length), X = new T.Matrix4(); L.forEach((o, i) => m.setMatrixAt(i, X.makeRotationY(o.yaw).scale(new T.Vector3(o.w, o.h * 1.15, o.w)).setPosition(o.x, o.y - 0.1, o.z))); m.castShadow = true; m.userData.obs = L; m.computeBoundingSphere(); this.sc.add(m); this.trees.push(m); });
+    this.tag = tag; this.stat = new T.Mesh(this.geo(O), this.mat); this.stat.castShadow = this.stat.receiveShadow = true; this.sc.add(this.stat);
+  }
+  gateColors(next) { this.gates.forEach((g, i) => g.m.material.color.set(i === next ? 0xff8a3c : i < next ? 0x9cc95e : 0x4f8f97)); }
+  pick(x, y) {
+    this.ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam); const o = this.ray.ray.origin, d = this.ray.ray.direction, W = this.world.terrain, f = t => o.y + d.y * t - W.height(o.x + d.x * t, o.z + d.z * t); let a = 0, tt = null;
+    for (let t = 0.3; t < 400; t += 0.3 + t * 0.012) { if (f(t) < 0) { let b = t; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; f(m) < 0 ? b = m : a = m; } tt = b; break; } a = t; }
+    const L = [this.stat, ...this.trees, ...this.dynM.map(q => q.m), ...this.gates.map(q => q.m)].filter(m => m && (m.isInstancedMesh || m.geometry.attributes.position.count)), h = this.ray.intersectObjects(L, false)[0]; if (!h && tt === null) return null; const hit = h && (tt === null || h.distance < tt + 0.05), p = tt === null ? h.point : new THREE.Vector3(o.x + d.x * tt, o.y + d.y * tt, o.z + d.z * tt);
+    return { ob: !hit ? null : h.object === this.stat ? this.tag[h.faceIndex] : h.object.isInstancedMesh ? h.object.userData.obs[h.instanceId] : h.object.userData.ob, p };
+  }
+  setGhost(type, x, z, yaw, d) {
+    if (this.gk !== type + JSON.stringify(d)) { this.gk = type + JSON.stringify(d); this.ghost.clear(); if (type) { const O = { P: [], C: [], N: [] }; for (const q of PIECES[type].build(d[0], d[1], d[2], 1)) { const M = q.dyn === 'seesaw' ? new THREE.Matrix4().makeTranslation(0, d[1], 0) : null; this.partGeo(convexPolys(q.p), q.c, O, M); } if (PIECES[type].deco) this.partGeo(convexPolys([[1, 0, 0, d[0] / 2], [-1, 0, 0, d[0] / 2], [0, 1, 0, d[1]], [0, -1, 0, 0], [0, 0, 1, d[2] / 2], [0, 0, -1, d[2] / 2]]), 0x7fae8a, O); this.ghost.add(new THREE.Mesh(this.geo(O), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.6 }))); } }
+    this.ghost.visible = !!type; this.ghost.position.set(x, this.world.terrain.height(x, z), z); this.ghost.rotation.y = yaw;
+  }
+  select(ob) { this.sel.visible = !!ob; if (ob) { const s = Math.abs(Math.sin(ob.yaw)), c = Math.abs(Math.cos(ob.yaw)), w = (ob.w * c + ob.l * s) / 2 + 0.3, l = (ob.w * s + ob.l * c) / 2 + 0.3; this.sel.box.min.set(ob.x - w, ob.y, ob.z - l); this.sel.box.max.set(ob.x + w, ob.y + ob.h + 0.3, ob.z + l); } }
+
+  /* ---------- araç modeli ---------- */
+  buildCar(v) {
+    const T = THREE; let c = this.cars.find(q => q.v === v); if (c) this.disposeCar(c); else this.cars.push(c = { v });
+    const P = v.P, B = v.body, g = c.g = new T.Group(), L = (col, o = {}) => new T.MeshStandardMaterial({ color: col, roughness: 0.6, metalness: 0, ...o });
+    const paint = col => new T.MeshPhysicalMaterial({ color: col, roughness: 0.42, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }), seeThru = (col, op, ro) => L(col, { transparent: true, opacity: op, roughness: ro, metalness: 0.1, depthWrite: false });
+    const M = { body: paint(B.col), two: paint(B.c2 ?? 0xe9e4d6), chrome: L(0xd9dcdd, { roughness: 0.12, metalness: 1, side: T.DoubleSide }), white: L(0xe8e6df, { roughness: 0.4 }), amber: L(0xf08a1c, { emissive: 0x5a2c00, roughness: 0.2 }), seat: L(0x3a3532, { roughness: 0.85 }), wood: L(0x6a4428, { roughness: 0.42 }), rust: L(0x7a5a48, { roughness: 0.55, metalness: 0.6 }), lens: seeThru(0xf4fbff, 0.28, 0.04), dark: L(0x1b1d1f, { roughness: 0.62 }), inner: L(0x151718, { roughness: 0.85 }), glass: seeThru(0x1c2b2e, 0.55, 0.04), metal: L(0x9aa3a6, { roughness: 0.38, metalness: 0.85 }), tyre: L(0x1d1e1f, { roughness: 0.95 }), rim: L(0xc9c6bd, { roughness: 0.35, metalness: 0.8 }), spring: L(0xff8a3c), shock: L(0xe9e6da, { roughness: 0.3 }), lamp: L(0xfff6dc, { emissive: 0xb5a16a, roughness: 0.15 }), red: L(0xb3231b, { emissive: 0x5a120c, roughness: 0.25 }) }; c.M = M;
+    const shell = c.shell = new T.Group(); g.add(shell); const tag = m => { m.castShadow = m.receiveShadow = true; return m; };
+    const box = (w, h, l, x, y, z, m, tw = 1, tl = 1, sh = 0, par = shell) => { const G = new T.BoxGeometry(w, h, l), a = G.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) { a.setX(i, a.getX(i) * tw); a.setZ(i, a.getZ(i) * tl + sh); } const q = tag(new T.Mesh(G, m)); q.position.set(x, y, z); par.add(q); return q; };
+    const tube = (a, b, r = 0.03, m = M.dark, par = shell) => { const A = new T.Vector3(...a), D = new T.Vector3(...b).sub(A), q = tag(new T.Mesh(new T.CylinderGeometry(r, r, D.length(), 6), m)); q.position.copy(A).addScaledVector(D, 0.5); q.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), D.normalize()); par.add(q); return q; };
+    const zf = v.zf, zr = v.zr, len = zf - zr, mid = (zf + zr) / 2, inW = Math.max(0.5, Math.min(B.w, P.track - P.W - 0.2));
+    for (const s of [-1, 1]) box(0.08, 0.12, len * 0.94, s * inW * 0.36, B.belly + 0.06, mid, M.dark, 1, 1, 0, g); // şasi
+    shell.add(c.body = buildCarShell(v, M));
+    if (P.cargo > 0) { const k = Math.cbrt(P.cargo / 700); box(Math.min(B.w * 0.9, 0.9 * k + 0.2), 0.6 * k, 0.8 * k, 0, P.cargoY, P.cargoZ, L(0xb98c50)); }
+    const cg = c.cg = new T.Mesh(new T.OctahedronGeometry(0.1), new T.MeshBasicMaterial({ color: 0xff3df0, depthTest: false })); cg.renderOrder = 10; g.add(cg);
+    // tekerler
+    const tg = this.tyreGeo(P), rg = this.rimGeo(P, B.rim || {}); c.w = v.wh.map(w => {
+      const o = new T.Group(), sp = new T.Group(), tx = new T.DataTexture(w.prev, NR, NS, T.RedFormat, T.FloatType); tx.needsUpdate = true; const u = { dTex: { value: tx }, uA: { value: 0 }, uG: { value: new T.Vector3(P.R, P.W, P.R * P.rim) }, uM: { value: new T.Vector4(0, 0, 0, 0) } };
+      const ver = sh => { sh.vertexShader = TYRE_GL + sh.vertexShader; rep(sh, 'vertexShader', 'beginnormal_vertex', 'vec3 objectNormal=normal; { float c=cos(uA),s=sin(uA); objectNormal.yz=vec2(normal.y*c-normal.z*s,normal.y*s+normal.z*c); }'); rep(sh, 'vertexShader', 'begin_vertex', 'vec3 transformed=tyreP(position); vR=length(position.yz)/uG.x;'); };
+      const m = new T.Mesh(tg, hook(new T.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.94 }), 'tyre', u, sh => { ver(sh); sh.fragmentShader = 'varying float vR; uniform vec4 uM;\n' + sh.fragmentShader; rep(sh, 'fragmentShader', 'color_fragment', 'diffuseColor.rgb=mix(diffuseColor.rgb*(vR>.965?.85:1.25),uM.rgb*.8,uM.a*smoothstep(.72,.99,vR));'); }));
+      m.customDepthMaterial = hook(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), 'tyreD', u, ver); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const rm = tag(new T.Mesh(rg, this.rimM ||= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.55 }))); sp.add(rm); o.add(m, sp); g.add(o); return Object.assign(o, { sp, u, tx });
+    });
+    // süspansiyon: yay, amortisör, kollar
+    const pts = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * 6 * 2 * Math.PI; pts.push(new T.Vector3(Math.cos(a) * 0.075, i / 72, Math.sin(a) * 0.075)); } const coil = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 110, 0.013, 5);
+    const cyl = r => new T.CylinderGeometry(r, r, 1, 12).translate(0, 0.5, 0), mk = (G, m) => { const q = tag(new T.Mesh(G, m)); g.add(q); return q; };
+    c.sus = v.wh.map(() => ({ sp: mk(coil, new T.MeshLambertMaterial({ color: 0xff8a3c })), a: mk(cyl(0.035), M.shock), b: mk(cyl(0.017), M.metal), l1: mk(cyl(0.028), M.dark), l2: mk(cyl(0.028), M.dark) }));
+    c.axle = [P.f, P.r].map(a => a.type ? { t: mk(new T.CylinderGeometry(0.045, 0.045, 1, 14).rotateZ(Math.PI / 2), M.metal), d: mk(new T.SphereGeometry(0.14, 18, 12).scale(0.95, 1, 1.15), M.metal) } : null);
+    this.sc.add(g); this.applyXray(c); return c;
+  }
+  tyreGeo(P) { // karkas + diş blokları; ezilme gölgelendiricide
+    const T = THREE, R = P.R, W = P.W, ri = R * P.rim, O = { P: [], C: [], N: [] }, h = Math.min(0.026, (R - ri) * 0.16) * (0.3 + P.tread * 1.17), rib = 1 + 0.45 * clamp((0.6 - P.tread) / 0.5, 0, 1), rc = R - h, hw = W / 2, pr = []; // kesit: [x, r]
+    const side = [[0.8, ri], [0.9, ri + (rc - ri) * 0.12], [1, ri + (rc - ri) * 0.4], [1.01, ri + (rc - ri) * 0.62], [0.95, ri + (rc - ri) * 0.86], [0.84, rc]]; for (const [x, r] of side) pr.push(new T.Vector2(r, -x * hw)); for (const x of [-0.45, 0, 0.45]) pr.push(new T.Vector2(rc + 0.002, x * hw)); for (const [x, r] of side.slice().reverse()) pr.push(new T.Vector2(r, x * hw));
+    this.addG(O, new T.LatheGeometry(pr, 96).rotateZ(-Math.PI / 2), 0xffffff); const n = Math.round(clamp(2 * Math.PI * R / 0.105, 18, 44)), M = new T.Matrix4(), Q = new T.Matrix4(), a = 2 * Math.PI / n, lz = R * a;
+    const blk = (x, w, l, ang, sk, hh = h) => { const g = new T.BoxGeometry(w, hh + 0.006, l, 2, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.86); p.setZ(i, p.getZ(i) * 0.84); } p.setZ(i, p.getZ(i) + p.getX(i) * sk); } M.makeRotationX(ang).multiply(Q.makeTranslation(x, R - hh / 2 - 0.003, 0)); this.addG(O, g, 0xffffff, M); };
+    for (let i = 0; i < n; i++) { const t = i * a; for (const s of [-1, 1]) { blk(s * hw * 0.74, hw * 0.42, lz * (i % 2 ? 0.62 : 0.52) * rib, t + (s > 0 ? 0 : a / 2), s * 0.12); blk(s * hw * 0.23, hw * 0.36, lz * 0.6 * rib, t + (s > 0 ? a * 0.45 : a * 0.05), -s * 0.45); const g = new T.BoxGeometry(0.018, (R - ri) * 0.2, lz * 0.4); M.makeRotationX(t + (s > 0 ? 0 : a / 2)).multiply(Q.makeTranslation(s * hw * 0.95, rc - (R - ri) * 0.1, 0)); this.addG(O, g, 0xffffff, M); } } return this.geo(O);
+  }
+  rimGeo(P, K) { const T = THREE, O = { P: [], C: [], N: [] }, r = P.R * P.rim, w = P.W * 0.82, cy = (a, b, l, x, col, n = 40) => this.addG(O, new T.CylinderGeometry(a, b, l, n).rotateZ(-Math.PI / 2).translate(x, 0, 0), col), M = new T.Matrix4(); this.addG(O, new T.CylinderGeometry(r, r, w, 40, 1, true).rotateZ(Math.PI / 2), 0x5b5e60); const inn = new T.CylinderGeometry(r * 0.94, r * 0.94, w, 40, 1, true).rotateZ(Math.PI / 2); inn.index.array.reverse(); inn.attributes.normal.array.forEach((v, i, A) => A[i] = -v); this.addG(O, inn, 0x4a4d50);
+    for (const s of [-1, 1]) { this.addG(O, new T.TorusGeometry(r * 0.97, r * 0.055, 8, 48).rotateY(Math.PI / 2).translate(s * w / 2, 0, 0), 0xb9b7ae); if (K.bead !== false) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; this.addG(O, new T.CylinderGeometry(r * 0.03, r * 0.03, 0.012, 6).rotateZ(Math.PI / 2).translate(s * (w / 2 + r * 0.05), Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97), 0x3a3c3e); } if (K.disc) { cy(r * 0.93, r * 0.93, w * 0.05, s * w * 0.27, K.col); for (let i = 0; i < K.disc; i++) { const a = i / K.disc * 6.2832; this.addG(O, new T.CylinderGeometry(r * K.hole, r * K.hole, 0.006, 16).rotateZ(Math.PI / 2).translate(s * (w * 0.295 + 0.001), Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68), 0x17191a); } for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832; this.addG(O, new T.CylinderGeometry(r * 0.04, r * 0.04, w * 0.06, 6).rotateZ(Math.PI / 2).translate(s * w * 0.32, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36), 0xb9b7ae); } }
+      else for (let i = 0; i < (K.n || 6); i++) { const g = new T.BoxGeometry(w * 0.1, r * 0.72, r * (K.w || 0.26), 1, 1, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) > 0) p.setZ(k, p.getZ(k) * 1.5); this.addG(O, g, K.col || 0xb9b7ae, M.makeRotationX(i / (K.n || 6) * 6.2832).multiply(new T.Matrix4().makeTranslation(s * w * 0.3, r * 0.56, 0))); } cy(r * 0.3, r * 0.3, w * 0.14, s * w * 0.31, 0xa9a79e); cy(r * 0.13, r * 0.16, w * 0.16, s * w * 0.42, 0x3a3c3e, 16); } cy(r * 0.72, r * 0.72, 0.022, 0, 0x7d7a75); return this.geo(O); }
+  applyXray(c) { c.shell.traverse(o => { if (o.material) { const m = o.material, k = m.userData.op ??= m.opacity; m.transparent = this.xray || k < 1; m.opacity = this.xray ? 0.16 * k : k; m.depthWrite = !this.xray && k === 1; m.needsUpdate = true; o.castShadow = !this.xray && k === 1; } }); for (const m of [c.M.dark, c.M.metal, c.M.tyre]) { m.transparent = false; m.opacity = 1; m.depthWrite = true; } }
+  setXray(x) { this.xray = x; this.cars.forEach(c => this.applyXray(c)); }
+  link(m, a, b, w) { const T = THREE, A = this._a || (this._a = new T.Vector3()), D = this._d || (this._d = new T.Vector3()); A.set(...a); D.set(...b).sub(A); const l = D.length(); m.position.copy(A); m.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP, D.normalize()); m.scale.set(1, w || l, 1); }
+  syncCar(c) {
+    const v = c.v, P = v.P, o = v.pt([0, 0, 0]); c.g.position.set(...o); c.g.quaternion.set(...v.q); c.cg.position.set(...v.com); c.cg.visible = this.xray || this.showF; const E = this._e || (this._e = new THREE.Euler(0, 0, 0, 'YZX'));
+    v.wh.forEach((w, i) => {
+      const g = c.w[i], a = w.front ? P.f : P.r, z = (w.front ? 1 : -1) * P.wb / 2, x = w.side * P.track / 2, s = c.sus[i], ot = v.wh[i ^ 1]; g.position.set(x, w.s, z); E.set(0, w.st || 0, w.cam || 0, 'YZX'); g.quaternion.setFromEuler(E); g.sp.rotation.x = w.ang; g.u.uA.value = w.ang % 6.283185; g.tx.needsUpdate = true; const dm = g.u.uM.value; if (w.on && Math.abs(w.om) > 0.2) { const k = [0.35, 0.05, 0.4, 0.95, 0.6, 0, 0.05, 0][w.surf], q = new THREE.Color(SURF[w.surf].col), f = k ? 0.012 : 0.002; dm.x += (q.r - dm.x) * f; dm.y += (q.g - dm.y) * f; dm.z += (q.b - dm.z) * f; dm.w += (k - dm.w) * f; }
+      const ins = a.type ? a.inset : 0.66, bx = x * ins * 0.92, h = (w.s + ot.s) / 2, d = (w.s - ot.s) / 2, by = a.type ? h + d * ins + 0.05 : w.s * ins, ty = Math.max(P.R * 1.05, 0.5) + a.lift / 1000 * 0, tx = bx * 0.8;
+      this.link(s.sp, [bx, by, z], [tx, Math.max(by + 0.1, ty), z]); const zz = z - (w.front ? 1 : -1) * 0.16, l = Math.max(0.12, ty + 0.05 - by); this.link(s.a, [tx, ty + 0.05, zz], [bx, by, zz], l * 0.55); this.link(s.b, [bx, by, zz], [tx, ty + 0.05, zz], l * 0.7);
+      const u = clamp((w.s + v.lifts[w.front ? 0 : 1]) / (a.bump / 1000), -1, 1); s.sp.material.color.setHSL(u > 0 ? 0.07 - u * 0.07 : 0.07 + -u * 0.24, 0.9, 0.56);
+      if (a.type) { this.link(s.l1, [bx * 0.9, h + d * ins - 0.03, z], [bx * 0.55, v.body.belly + 0.05, z - (w.front ? 1 : -1) * P.wb * 0.3]); s.l2.visible = false; } else { const ix = w.side * 0.16; s.l2.visible = true; this.link(s.l1, [ix, v.body.belly + 0.02, z], [x * 0.9, w.s - 0.1, z]); this.link(s.l2, [ix, v.body.belly + 0.24, z], [x * 0.9, w.s + 0.12, z]); }
+    });
+    c.axle.forEach((A, e) => { if (!A) return; const l = v.wh[e * 2], r = v.wh[e * 2 + 1], z = (e ? -1 : 1) * P.wb / 2, t = Math.atan2(l.s - r.s, P.track); A.t.position.set(0, (l.s + r.s) / 2, z); A.t.rotation.z = t; A.t.scale.x = P.track * 0.96; A.d.position.copy(A.t.position); });
+  }
+  setWet(w) { this.wet = w; if (this.U) this.U.uW.value = w; }
+  disposeCar(c) { this.sc.remove(c.g); c.g.traverse(o => { o.geometry?.dispose(); o.customDepthMaterial?.dispose(); if (o.material && o.material !== this.rimM) o.material.dispose(); }); c.w.forEach(w => w.tx.dispose()); }
+  removeCar(v) { const i = this.cars.findIndex(c => c.v === v); if (i >= 0) { this.disposeCar(this.cars[i]); this.cars.splice(i, 1); } }
+
+  puff(v, dt) {
+    const sp = Math.hypot(v.v[0], v.v[2]);
+    for (const w of v.wh) { if (!w.on) continue; const T = this.world.terrain, onT = w.c[1] - T.height(w.c[0], w.c[2]) < 0.1, dusty = onT ? [1, 0.25, 1.1, 0.9, 1, 0.2, 0.4, 0.35][w.surf] : 0.25, rate = dusty * (Math.max(0, w.sv - 0.8) * 5 + Math.max(0, sp - 5) * 1.1); if (Math.random() > rate * dt) continue;
+      const d = this.dp[this.di], mud = onT && (w.surf === 3 || (Math.random() < 0.3 && w.sv > 2)), k = Math.min(7, w.sv) * 0.35 * Math.sign(-w.slip || 1); d.clod = mud; d.l = d.m = mud ? 0.9 : 0.8 + Math.random() * 0.9; d.p = [w.c[0], w.c[1] + 0.05, w.c[2]]; d.v = [w.lon[0] * k + (Math.random() - 0.5), (mud ? 1.6 : 0.5) + Math.random() * (mud ? 2.2 : 0.8), w.lon[2] * k + (Math.random() - 0.5)]; const c = new THREE.Color(onT ? SURF[w.surf].col : 0xb9b4a8); if (mud) c.multiplyScalar(0.6); d.c = c; this.di = (this.di + 1) % this.nd; }
+  }
+  stepDust(dt) { const A = this.dA; let live = 0; this.dp.forEach((d, i) => { if (d.l <= 0) { A.s[i] = 0; A.p[i * 3 + 1] = -999; return; } live = 1; d.l -= dt; const f = 1 - d.l / d.m; if (d.clod) d.v[1] -= 9.8 * dt; else for (let k = 0; k < 3; k++) d.v[k] *= 1 - 1.6 * dt; for (let k = 0; k < 3; k++) A.p[i * 3 + k] = d.p[k] += d.v[k] * dt; A.s[i] = d.clod ? 0.045 : 0.35 + f * 1.5; A.c.set([d.c.r, d.c.g, d.c.b, d.clod ? 2 : 0.34 * (1 - f) * Math.min(1, f * 8)], i * 4); }); if (live || this.hadD) for (const a of Object.values(this.dust.geometry.attributes)) a.needsUpdate = true; this.hadD = live; }
+
+  /* ---------- kamera ---------- */
+  camera(v, dt) {
+    const C = this.C, T = THREE, cam = this.cam, W = this.world.terrain, fw = v.dir([0, 0, 1]), head = Math.atan2(fw[0], fw[2]), car = v.pt([0, v.body.hood * 0.55, 0]); C.idle += dt; C.head = head;
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); if (!C.foc) C.foc = [...car]; const k = C.soft <= 0.01 ? 1 : 1 - Math.exp(-dt / (C.soft * 0.35)), ky = C.soft <= 0.01 ? 1 : 1 - Math.exp(-dt / (C.soft * 0.8));
+    if (Math.hypot(car[0] - C.foc[0], car[2] - C.foc[2]) > 25) C.foc = [...car]; C.foc[0] += (car[0] - C.foc[0]) * Math.min(1, k * 2.5); C.foc[2] += (car[2] - C.foc[2]) * Math.min(1, k * 2.5); C.foc[1] += (car[1] - C.foc[1]) * ky;
+    let fov = C.fov, pos, look, up = [0, 1, 0]; const orb = (yaw, p, d) => [Math.sin(yaw) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d];
+    if (C.mode === 'takip') { // yaw: 0 = arkadan
+      if (Math.abs(fw[1]) < 0.9) C.base = wrap(C.base + wrap(head - C.base) * (C.soft <= 0.01 ? 1 : 1 - Math.exp(-dt / (C.soft * 0.9))));
+      if (!C.lock && C.idle > 2.5 && Math.abs(v.speed()) > 1) { C.yaw = wrap(C.yaw) * Math.exp(-dt * 1.6); C.pitch += (0.28 - C.pitch) * (1 - Math.exp(-dt * 1.2)); }
+      const o = orb(C.base + Math.PI + C.yaw, C.pitch, C.dist); look = C.foc; pos = look.map((q, i) => q + o[i]);
+    } else if (C.mode === 'dunya') { const o = orb(C.yaw, C.pitch, C.dist); look = C.foc; pos = look.map((q, i) => q + o[i]); }
+    else if (C.mode === 'arac') { // yön ve konum araca bağlı; yatma, yunuslama ve zıplama kameraya geçmez
+      const y = v.p[1] + v.body.hood * 0.55; let a = C.arm; if (!a || a.v !== v || Math.hypot(v.p[0] - a.x, v.p[2] - a.z) > 5) a = C.arm = { v, y, h: head, up: 0 };
+      a.x = v.p[0]; a.z = v.p[2]; if (Math.abs(fw[1]) < 0.9) a.h = wrap(a.h + wrap(head - a.h) * (1 - Math.exp(-dt / 0.12)));
+      a.y += (y - a.y) * (1 - Math.exp(-dt / 0.6)); a.y = clamp(a.y, y - 1.2, y + 1.2);
+      const o = orb(a.h + Math.PI + C.yaw, C.pitch, C.dist); look = [a.x, a.y, a.z]; pos = look.map((q, i) => q + o[i]);
+      const need = Math.max(0, W.height(pos[0], pos[2]) + 0.3 - pos[1]); a.up += (need - a.up) * (1 - Math.exp(-dt / (need > a.up ? 0.08 : 0.6))); pos[1] += a.up; }
+    else if (C.mode === 'kokpit') { const B = v.body, S = this.cars.find(q => q.v === v)?.body.userData.eye, e = v.pt(S || [0.25, B.roof - 0.28, 0.05]), o = v.dir(orb(-C.yaw * 1, -C.pitch + 0.28, 1)); pos = e; look = e.map((q, i) => q + o[i]); up = v.up(); fov = Math.max(C.fov, 65); }
+    else if (C.mode === 'teker') { const w = v.wh[C.wheel], a = [w.side * v.P.track / 2 * 0.7, 0.05, (w.front ? 1 : -1) * v.P.wb / 2], o = orb((w.side > 0 ? 1 : -1) * (w.front ? 1.05 : 2.1) + C.yaw, C.pitch - 0.1, Math.max(0.9, C.dist * 0.32)), p = v.pt(a), g = v.dir(o); look = p; pos = p.map((q, i) => q + g[i]); up = v.up(); }
+    else if (C.mode === 'sabit') { if (!C.tri) C.tri = cam.position.toArray(); pos = C.tri; look = car; fov = clamp(C.fov * C.dist / 9, 6, 90); }
+    else { const o = orb(C.yaw, C.pitch, C.dist); look = C.focus; look[1] = W.height(look[0], look[2]); pos = look.map((q, i) => q + o[i]); }
+    if (C.mode !== 'sabit') C.tri = null; if (C.mode !== 'arac') C.arm = null;
+    if (!['kokpit', 'teker'].includes(C.mode)) { const h = W.height(pos[0], pos[2]) + 0.25; if (pos[1] < h) pos = [pos[0], h, pos[2]]; }
+    if (C.mode === 'takip' || C.mode === 'arac' || C.mode === 'dunya') { // araya yamaç girerse kamera öne gelir
+      let f = 1; for (let i = 2; i <= 14; i++) { const t = i / 14, q = look.map((e, k) => e + (pos[k] - e) * t); if (q[1] < W.height(q[0], q[2]) + 0.12) { f = Math.max(0.22, (i - 1) / 14); break; } }
+      C.occ ??= 1; C.occ += (f - C.occ) * (1 - Math.exp(-dt / (f < C.occ ? 0.07 : 0.5))); if (C.occ < 0.999) { pos = look.map((e, k) => e + (pos[k] - e) * C.occ); pos[1] = Math.max(pos[1], W.height(pos[0], pos[2]) + 0.25); }
+    }
+    cam.up.set(...up); cam.position.set(...pos); cam.lookAt(look[0], look[1], look[2]); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const c = this.cars.find(q => q.v === v); if (c) c.M.glass.opacity = this.xray ? 0.09 : C.mode === 'kokpit' ? 0.07 : 0.55;
+  }
+  render(v, dt) {
+    for (const c of this.cars) this.syncCar(c);
+    for (const { m, p } of this.dynM) { const o = p.ob; if (p.dyn === 'roller') { const cy = p.cyl.cy, cz = p.cyl.cz, s = Math.sin(p.ang), c = Math.cos(p.ang); m.rotation.set(p.ang, o.yaw, 0, 'YXZ'); const dy = cy - (cy * c - cz * s), dz = cz - (cy * s + cz * c); m.position.set(o.x + dz * Math.sin(o.yaw), p.py + dy, o.z + dz * Math.cos(o.yaw)); } else { m.position.set(o.x, p.py, o.z); m.rotation.set(p.pitch, o.yaw, 0, 'YXZ'); } }
+    v.wh.forEach((w, i) => { const a = this.arrows[i * 2], b = this.arrows[i * 2 + 1], on = this.showF && w.on; a.visible = b.visible = on; if (on) { const s = 2.2 / (v.M * 9.81), V = (q, A) => { const l = Math.hypot(...q); A.position.set(...w.c); A.setDirection(new THREE.Vector3(...q).normalize()); A.setLength(Math.max(0.05, l * s * 2), 0.14, 0.09); }; V(w.n.map(q => q * w.N), a); const f = [0, 1, 2].map(k => w.F[k] - w.n[k] * w.N); if (Math.hypot(...f) * s > 0.02) V(f, b); else b.visible = false; } });
+    this.stepDust(dt); this.camera(v, dt); const c = this.cam, w = innerWidth, h = innerHeight, ox = Math.round(this.off[0]), oy = Math.round(this.off[1]); if (!c.view || c.view.offsetX !== ox || c.view.offsetY !== oy || c.view.fullWidth !== w || c.view.fullHeight !== h) c.setViewOffset(w, h, ox, oy, w, h); const p = this.C.mode === 'serbest' ? this.C.focus : v.p; { const g = this.U.uC.value; g.set(Math.round(p[0] * 10) / 10, Math.round(p[2] * 10) / 10); } this.dome.position.copy(this.cam.position); this.flushRuts(); if (!this.r.shadowMap.autoUpdate) this.r.shadowMap.needsUpdate = (this.fn = (this.fn || 0) + 1) % 2 === 0; this.sun.target.position.set(...p); this.sun.position.set(p[0] + 34, p[1] + 52, p[2] - 26); this.r.render(this.sc, this.cam);
+  }
+}
