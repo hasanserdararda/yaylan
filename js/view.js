@@ -17,6 +17,11 @@ float dep(float a,float x){ float t=a*7.6394373, i=floor(t), f=t-i, y=clamp((x/u
 vec3 tyreP(vec3 v){ float c=cos(uA), s=sin(uA); vec2 q=vec2(v.y*c-v.z*s,v.y*s+v.z*c); float r=length(q), a=atan(q.x,q.y); if(a<0.) a+=6.2831853; float d=min(max(dep(a,v.x),0.),(uG.x-uG.z)*.94), k=clamp((r-uG.z)/(uG.x-uG.z),0.,1.);
  float b=0.; for(int i=-3;i<=3;i++) b+=max(dep(mod(a+float(i)*.13+6.2831853,6.2831853),sign(v.x)*uG.y*.4),0.); b/=7.; float nr=r-d*k; q*=nr/max(r,1e-4); float x=v.x+sign(v.x)*b*.62*sin(3.14159*min(k,.96))*smoothstep(.35,1.,abs(v.x)/(uG.y*.5)); return vec3(x,q); }
 `;
+const DMG_GL = `varying float vD; varying vec3 vP;
+float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float nz3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float crk(vec3 x){ vec3 i=floor(x),f=fract(x); float a=9.,b=9.; for(int k=-1;k<2;k++)for(int j=-1;j<2;j++)for(int m=-1;m<2;m++){ vec3 g=vec3(m,j,k),o=vec3(h3(i+g),h3(i+g+7.3),h3(i+g+3.1)),r=g+o-f; float d=dot(r,r); if(d<a){b=a;a=d;}else if(d<b)b=d; } return 1.-smoothstep(.02,.07,sqrt(b)-sqrt(a)); }
+`;
 const hook = (m, key, u, f) => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); f(sh); }; m.customProgramCacheKey = () => key; return m; };
 const rep = (sh, w, a, b) => { sh[w] = sh[w].replace(`#include <${a}>`, b); };
 
@@ -165,6 +170,9 @@ class View {
     const P = v.P, B = v.body, g = c.g = new T.Group(), L = (col, o = {}) => new T.MeshStandardMaterial({ color: col, roughness: 0.6, metalness: 0, ...o });
     const paint = col => new T.MeshPhysicalMaterial({ color: col, roughness: 0.42, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }), seeThru = (col, op, ro) => L(col, { transparent: true, opacity: op, roughness: ro, metalness: 0.1, depthWrite: false });
     const M = { body: paint(B.col), two: paint(B.c2 ?? 0xe9e4d6), chrome: L(0xd9dcdd, { roughness: 0.12, metalness: 1, side: T.DoubleSide }), white: L(0xe8e6df, { roughness: 0.4 }), amber: L(0xf08a1c, { emissive: 0x5a2c00, roughness: 0.2 }), seat: L(0x3a3532, { roughness: 0.85 }), wood: L(0x6a4428, { roughness: 0.42 }), rust: L(0x7a5a48, { roughness: 0.55, metalness: 0.6 }), lens: seeThru(0xf4fbff, 0.28, 0.04), dark: L(0x1b1d1f, { roughness: 0.62 }), inner: L(0x151718, { roughness: 0.85 }), glass: seeThru(0x1c2b2e, 0.55, 0.04), metal: L(0x9aa3a6, { roughness: 0.38, metalness: 0.85 }), tyre: L(0x1d1e1f, { roughness: 0.95 }), rim: L(0xc9c6bd, { roughness: 0.35, metalness: 0.8 }), spring: L(0xff8a3c), shock: L(0xe9e6da, { roughness: 0.3 }), lamp: L(0xfff6dc, { emissive: 0xb5a16a, roughness: 0.15 }), red: L(0xb3231b, { emissive: 0x5a120c, roughness: 0.25 }) }; c.M = M;
+    const dmg = (m, key, col) => hook(m, key, {}, sh => { sh.vertexShader = 'attribute float aD; attribute vec3 aP; varying float vD; varying vec3 vP;\n' + sh.vertexShader; rep(sh, 'vertexShader', 'begin_vertex', 'vec3 transformed=position; vD=aD; vP=aP;'); sh.fragmentShader = DMG_GL + sh.fragmentShader; rep(sh, 'fragmentShader', 'color_fragment', col); if (key === 'boya') rep(sh, 'fragmentShader', 'roughnessmap_fragment', 'float roughnessFactor=mix(roughness,.75,dB);'); });
+    for (const m of [M.body, M.two, M.white]) dmg(m, 'boya' + (m === M.white ? '2' : ''), 'float dB=0.; if(vD>.02){ float n=nz3(vP*9.),s=nz3(vec3(vP.x*7.,vP.y*70.,vP.z*7.)); dB=smoothstep(.62,.8,vD*.62+n*.4); float q=smoothstep(.6,.72,s)*smoothstep(.04,.3,vD); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*smoothstep(.1,.8,vD)),vec3(.36,.35,.34),q*.75); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.2,.19,.18),vec3(.3,.17,.1),smoothstep(.5,.8,nz3(vP*23.))),dB*.85); }');
+    dmg(M.glass, 'cam', 'if(vD>.12){ float e=crk(vP*7.)*step(.12,vD),e2=crk(vP*19.+3.)*smoothstep(.35,.7,vD),k=max(e,e2*.8); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.92,.93),max(k,.25*smoothstep(.3,.9,vD))); diffuseColor.a=max(diffuseColor.a,max(k*.85,.5*smoothstep(.3,.9,vD))); }');
     const shell = c.shell = new T.Group(); g.add(shell); const tag = m => { m.castShadow = m.receiveShadow = true; return m; };
     const box = (w, h, l, x, y, z, m, tw = 1, tl = 1, sh = 0, par = shell) => { const G = new T.BoxGeometry(w, h, l), a = G.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) { a.setX(i, a.getX(i) * tw); a.setZ(i, a.getZ(i) * tl + sh); } const q = tag(new T.Mesh(G, m)); q.position.set(x, y, z); par.add(q); return q; };
     const tube = (a, b, r = 0.03, m = M.dark, par = shell) => { const A = new T.Vector3(...a), D = new T.Vector3(...b).sub(A), q = tag(new T.Mesh(new T.CylinderGeometry(r, r, D.length(), 6), m)); q.position.copy(A).addScaledVector(D, 0.5); q.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), D.normalize()); par.add(q); return q; };
@@ -185,7 +193,24 @@ class View {
     const cyl = r => new T.CylinderGeometry(r, r, 1, 12).translate(0, 0.5, 0), mk = (G, m) => { const q = tag(new T.Mesh(G, m)); g.add(q); return q; };
     c.sus = v.wh.map(() => ({ sp: mk(coil, new T.MeshLambertMaterial({ color: 0xff8a3c })), a: mk(cyl(0.035), M.shock), b: mk(cyl(0.017), M.metal), l1: mk(cyl(0.028), M.dark), l2: mk(cyl(0.028), M.dark) }));
     c.axle = [P.f, P.r].map(a => a.type ? { t: mk(new T.CylinderGeometry(0.045, 0.045, 1, 14).rotateZ(Math.PI / 2), M.metal), d: mk(new T.SphereGeometry(0.14, 18, 12).scale(0.95, 1, 1.15), M.metal) } : null);
-    this.sc.add(g); this.applyXray(c); return c;
+    this.sc.add(g); this.applyXray(c); this.dentCar(c); return c;
+  }
+  // v.dents listesini gövde ağına işler. Üst üste binen ezikler toplanmaz, ortalanır; böylece sac diken diken olmaz.
+  dentCar(c) {
+    const v = c.v, L = v.dents || [], S = Math, big = v.body.style === 'crawler' || v.body.style === 'buggy' ? 0.7 : 1; c.dv = v.dmgV || 0; if (!L.length && !c.hurt) { c.smoke = 0; return; } c.hurt = L.length > 0;
+    for (const m of c.body.children) {
+      const a = m.geometry.attributes, cam = m.material === c.M.glass, g = m.userData; if (!g.o) { g.o = { p: a.position.array.slice(), n: a.normal.array.slice() }; m.geometry.computeBoundingBox(); g.bb = m.geometry.boundingBox.clone(); m.geometry.setAttribute('aD', new THREE.Float32BufferAttribute(new Float32Array(a.position.count), 1)); m.geometry.setAttribute('aP', new THREE.BufferAttribute(g.o.p, 3)); }
+      const at = m.geometry.attributes, p0 = g.o.p, n0 = g.o.n, P = at.position.array, N = at.normal.array, D = at.aD.array, ks = 1 / 0.3; P.set(p0); N.set(n0); D.fill(0);
+      const E = L.filter(e => { const r = cam ? 0.9 : e.r * 1.1, b = g.bb; return e.p[0] > b.min.x - r && e.p[0] < b.max.x + r && e.p[1] > b.min.y - r && e.p[1] < b.max.y + r && e.p[2] > b.min.z - r && e.p[2] < b.max.z + r; }).map(e => [...e.p, ...e.n, e.r * e.r, e.d * big, cam ? 0.81 : e.r * e.r * 1.2]);
+      if (E.length) for (let i = 0, k = 0; i < p0.length; i += 3, k++) {
+        const X = p0[i], Y = p0[i + 1], Z = p0[i + 2]; let sw = 0, dx = 0, dy = 0, dz = 0, gx = 0, gy = 0, gz = 0, vd = 0;
+        for (let t = 0; t < E.length; t++) { const e = E[t], x = X - e[0], y = Y - e[1], z = Z - e[2], q = x * x + y * y + z * z; if (q > e[8]) continue; const h = e[7] * ks * (1 - q / e[8]); if (h > vd) vd = h; if (q >= e[6]) continue; const u = 1 - q / e[6], w = u * u, A = e[7] * w, G = -4 * u / e[6] * e[7] * (e[3] * n0[i] + e[4] * n0[i + 1] + e[5] * n0[i + 2]); sw += w; dx += e[3] * A; dy += e[4] * A; dz += e[5] * A; gx += G * x; gy += G * y; gz += G * z; }
+        D[k] = vd; if (!sw) continue; const s = 1 / S.max(1, sw), h1 = X * 15 + Y * 9 + 2 * S.sin(Z * 5.3 + Y * 3), h2 = Z * 11 - Y * 7 + 1 + 2.2 * S.sin(X * 6 + Z * 3.7 + Y * 6.1), s1 = S.sin(h1), s2 = S.sin(h2), f = s * (1 + 0.3 * s1 * s2), dn = (dx * n0[i] + dy * n0[i + 1] + dz * n0[i + 2]) * s * 0.3, c1 = S.cos(h1) * s2 * dn, c2 = S.cos(h2) * s1 * dn;
+        P[i] = X + dx * f; P[i + 1] = Y + dy * f; P[i + 2] = Z + dz * f; N[i] -= gx * f + 15 * c1; N[i + 1] -= gy * f + 9 * c1 - 7 * c2; N[i + 2] -= gz * f + 11 * c2;
+      }
+      at.position.needsUpdate = at.normal.needsUpdate = at.aD.needsUpdate = true;
+    }
+    let q = 0; for (const e of L) if (e.p[2] > v.zf - 0.9) q += e.d; c.smoke = S.max(0, q - 0.45);
   }
   tyreGeo(P) { // karkas + diş blokları; ezilme gölgelendiricide
     const T = THREE, R = P.R, W = P.W, ri = R * P.rim, O = { P: [], C: [], N: [] }, h = Math.min(0.026, (R - ri) * 0.16) * (0.3 + P.tread * 1.17), rib = 1 + 0.45 * clamp((0.6 - P.tread) / 0.5, 0, 1), rc = R - h, hw = W / 2, pr = []; // kesit: [x, r]
@@ -253,7 +278,7 @@ class View {
     const c = this.cars.find(q => q.v === v); if (c) c.M.glass.opacity = this.xray ? 0.09 : C.mode === 'kokpit' ? 0.07 : 0.55;
   }
   render(v, dt) {
-    for (const c of this.cars) this.syncCar(c);
+    for (const c of this.cars) { this.syncCar(c); if (c.dv !== (c.v.dmgV || 0) && (c.dt = (c.dt || 0) - 1) < 0) { this.dentCar(c); c.dt = 4; } if (c.smoke > 0 && dt && Math.random() < dt * Math.min(9, 3 + c.smoke * 8)) { const v = c.v, d = this.dp[this.di], G = new THREE.Color(0x6b6b6b); d.clod = false; d.l = d.m = 1.6; d.p = v.pt([(Math.random() - 0.5) * 0.5, v.body.hood, v.zf - 0.5]); d.v = [v.v[0] * 0.5, 1.3, v.v[2] * 0.5]; d.c = G; this.di = (this.di + 1) % this.nd; } }
     for (const { m, p } of this.dynM) { const o = p.ob; if (p.dyn === 'roller') { const cy = p.cyl.cy, cz = p.cyl.cz, s = Math.sin(p.ang), c = Math.cos(p.ang); m.rotation.set(p.ang, o.yaw, 0, 'YXZ'); const dy = cy - (cy * c - cz * s), dz = cz - (cy * s + cz * c); m.position.set(o.x + dz * Math.sin(o.yaw), p.py + dy, o.z + dz * Math.cos(o.yaw)); } else { m.position.set(o.x, p.py, o.z); m.rotation.set(p.pitch, o.yaw, 0, 'YXZ'); } }
     v.wh.forEach((w, i) => { const a = this.arrows[i * 2], b = this.arrows[i * 2 + 1], on = this.showF && w.on; a.visible = b.visible = on; if (on) { const s = 2.2 / (v.M * 9.81), V = (q, A) => { const l = Math.hypot(...q); A.position.set(...w.c); A.setDirection(new THREE.Vector3(...q).normalize()); A.setLength(Math.max(0.05, l * s * 2), 0.14, 0.09); }; V(w.n.map(q => q * w.N), a); const f = [0, 1, 2].map(k => w.F[k] - w.n[k] * w.N); if (Math.hypot(...f) * s > 0.02) V(f, b); else b.visible = false; } });
     this.stepDust(dt); this.camera(v, dt); const c = this.cam, w = innerWidth, h = innerHeight, ox = Math.round(this.off[0]), oy = Math.round(this.off[1]); if (!c.view || c.view.offsetX !== ox || c.view.offsetY !== oy || c.view.fullWidth !== w || c.view.fullHeight !== h) c.setViewOffset(w, h, ox, oy, w, h); const p = this.C.mode === 'serbest' ? this.C.focus : v.p; { const g = this.U.uC.value; g.set(Math.round(p[0] * 10) / 10, Math.round(p[2] * 10) / 10); } this.dome.position.copy(this.cam.position); this.flushRuts(); if (!this.r.shadowMap.autoUpdate) this.r.shadowMap.needsUpdate = (this.fn = (this.fn || 0) + 1) % 2 === 0; this.sun.target.position.set(...p); this.sun.position.set(p[0] + 34, p[1] + 52, p[2] - 26); this.r.render(this.sc, this.cam);

@@ -55,7 +55,7 @@ class Vehicle {
   pt(a) { const g = this.dir([a[0] - this.com[0], a[1] - this.com[1], a[2] - this.com[2]]); return [g[0] + this.p[0], g[1] + this.p[1], g[2] + this.p[2]]; }
   place(x, z, yaw) { // dört tekerin bastığı yüzeye paralel yerleştir
     const P = this.P, W = this.env.world, T = W.terrain, s = Math.sin(yaw), c = Math.cos(yaw);
-    this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.steer = 0; this.broken = false;
+    this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.steer = 0; this.broken = false; this.fresh = true; this.ready = false;
     const at = (a, b) => { const lx = a * P.track / 2, lz = b * P.wb / 2, X = x + lx * c + lz * s, Z = z - lx * s + lz * c; let h = T.height(X, Z); for (const o of W.near(X, Z, h, 0.5)) { if (o.ob.type === 'agac') continue; let lo = h, hi = h + 6; const inside = y => { for (let i = 0; i < o.pl.length; i += 4) if (o.pl[i] * X + o.pl[i + 1] * y + o.pl[i + 2] * Z > o.pl[i + 3]) return false; return true; }; for (let y = hi; y > lo; y -= 0.05) if (inside(y)) { h = y; break; } } return h; };
     const H = [at(1, 1), at(-1, 1), at(1, -1), at(-1, -1)], pit = Math.atan((H[0] + H[1] - H[2] - H[3]) / 2 / P.wb), rol = Math.atan((H[0] + H[2] - H[1] - H[3]) / 2 / P.track);
     const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -190,17 +190,17 @@ class Vehicle {
 
   hull() { // gövde ve diferansiyel çarpmaları
     const W = this.env.world, T = W.terrain, M = this.M; let hits = 0; const n = [0, 0, 0];
-    const test = (p, k) => {
+    const test = (p, k, at) => {
       let d = p[1] - T.height(p[0], p[2]), m = -1, part = null, mu = 0.55;
       if (d < 0) { T.normal(p[0], p[2], n); m = -d * n[1]; mu = 0.35 + SURF_[T.surf(p[0], p[2])].mu * 0.25; }
       for (const q of this.near) { const dx = q.cx - p[0], dy = q.cy - p[1], dz = q.cz - p[2]; if (dx * dx + dy * dy + dz * dz > q.rad * q.rad) continue; const pl = q.pl; let b = -1e9, bk = 0; for (let i = 0; i < pl.length; i += 4) { const e = pl[i] * p[0] + pl[i + 1] * p[1] + pl[i + 2] * p[2] - pl[i + 3]; if (e > b) { b = e; bk = i; if (e > 0) break; } } if (b < 0 && -b > m) { m = -b; n[0] = pl[bk]; n[1] = pl[bk + 1]; n[2] = pl[bk + 2]; part = q; mu = 0.45; } }
       if (m <= 0) return null;
       const v = this.velAt(p), sv = W.surfVel(part, p[0], p[1], p[2], this._sv || (this._sv = [0, 0, 0])); v[0] -= sv[0]; v[1] -= sv[1]; v[2] -= sv[2];
-      const vn = dot(v, n), N = clamp(k * Math.min(m, 0.25) - M * 3.2 * vn, 0, M * 60); if (!N) return null; const tx = v[0] - n[0] * vn, ty = v[1] - n[1] * vn, tz = v[2] - n[2] * vn, g = mu * N / Math.max(0.12, Math.hypot(tx, ty, tz));
+      const vn = dot(v, n); if (vn < -2.2 && at && this.dent) this.dent(at, this.inv(n), -vn, part ? 0.95 : 0.8 - 8 * Math.max(0, SURF_[T.surf(p[0], p[2])].soft)); const N = clamp(k * Math.min(m, 0.25) - M * 3.2 * vn, 0, M * 60); if (!N) return null; const tx = v[0] - n[0] * vn, ty = v[1] - n[1] * vn, tz = v[2] - n[2] * vn, g = mu * N / Math.max(0.12, Math.hypot(tx, ty, tz));
       const F = [n[0] * N - tx * g, n[1] * N - ty * g, n[2] * N - tz * g]; this.addF(F, p); W.push(part, -F[0], -F[1], -F[2], p[0], p[1], p[2]); hits += N; return F;
     };
     const lowTop = this.p[1] - this.reach; let tm = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) tm = Math.max(tm, T.height(this.p[0] + i * 2, this.p[2] + j * 2));
-    if (this.near.length || lowTop < tm) for (const a of this.pts) test(this.pt(a), M * 90);
+    if (this.near.length || lowTop < tm) for (const a of this.pts) test(this.pt(a), M * 90, a);
     for (const e of [0, 1]) if ((e ? this.P.r : this.P.f).type) {
       const L = this.wh[e * 2], Rr = this.wh[e * 2 + 1], z = (e ? -1 : 1) * this.P.wb / 2;
       for (const x of [0, 0.3, -0.3]) { const s = (L.s + Rr.s) / 2 + (L.s - Rr.s) * x / 2, F = test(this.pt([x * this.P.track, s - (x ? 0.06 : 0.15), z]), M * 90); if (F) { const u = dot(F, this.up()); L.Qx += u * (0.5 + x); Rr.Qx += u * (0.5 - x); } }
@@ -253,7 +253,7 @@ class Vehicle {
     const spd = Math.abs(this.speed()), lim = P.steerMax * Math.PI / 180 * (1 - P.steerSp * clamp((spd - 4) / 28, 0, 1)), tgt = this.in.steer * lim, sv = P.steerV * Math.PI / 180 * dt;
     this.steer += clamp(tgt - this.steer, -sv, sv);
     for (const w of this.wh) {
-      const a = w.front ? P.f : P.r, o = this.wh[w.i ^ 1], loc = [w.side * P.track / 2, w.s, (w.front ? 1 : -1) * P.wb / 2]; w.hub = this.pt(loc); w.Qx = 0;
+      const a = w.front ? P.f : P.r, o = this.wh[w.i ^ 1], loc = [w.side * P.track / 2, w.s, (w.front ? 1 : -1) * P.wb / 2]; w.hub = this.pt(loc); w.Qx = w.Qc || 0; w.Qc = 0;
       let st = this.steer * (w.front ? 1 : P.steerR); if (Math.abs(st) > 1e-4) { const L = P.wb, cot = 1 / Math.tan(st), ac = Math.atan(1 / (cot - w.side * P.track / 2 / L * P.acker)); st = Math.sign(ac) === Math.sign(st) ? ac : st; }
       st += w.sc - w.side * a.toe * Math.PI / 180;
       const tilt = a.type ? Math.atan2((w.s - o.s) * w.side, P.track) : w.side * w.s * 0.25, cam = tilt + (-w.side * a.camber) * Math.PI / 180 - (w.front ? Math.sin(st) * Math.sin(P.caster * Math.PI / 180) : 0); w.st = st; w.cam = cam;
@@ -320,7 +320,7 @@ class Sim {
     const mu = [0.68, 0.62, 1.12, 0.8, 0.8, 0.6, 0.62, 0.7], soft = [0.022, 0.018, -0.016, 0.02, 0.006, 0, 0, 0]; // ıslak kum sıkışır, toprak çamurlaşır
     this.S = SURF_.map((s, i) => wet ? { ...s, mu: s.mu * (1 + (mu[i] - 1) * wet), soft: s.soft + soft[i] * wet, rr: s.rr * (1 + 0.3 * wet) } : s);
   }
-  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); while (this.acc >= DT && n < max) { this.world.step(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
+  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); while (this.acc >= DT && n < max) { this.world.step(DT); this.collide?.(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
 }
 const SURF_ = typeof SURF !== 'undefined' ? SURF : require('./world.js').SURF;
 if (typeof module !== 'undefined') module.exports = { Vehicle, Sim, HZ, DT, clamp };

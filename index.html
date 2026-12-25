@@ -5,13 +5,13 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="style.css?v=2"></head><body>
 <canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
 <header id="top">
   <strong>Yaylan</strong>
   <label>Araç <select id="car"></select></label>
   <label>Parkur <select id="course"></select></label>
-  <button id="bReset" title="R">Düzelt</button><button id="bStart" title="Backspace">Başa dön</button>
+  <button id="bReset" title="R">Düzelt</button><button id="bFix" title="O">Onar</button><button id="bStart" title="Backspace">Başa dön</button>
   <button id="bEdit" title="Tab">Parkur yap</button><button id="bNet">Arkadaşla oyna</button><button id="bHelp" title="H">Tuşlar</button><button id="bPanel">Ayarlar</button>
 </header>
 <div id="tags"></div><ol id="peers" hidden></ol><div id="count" role="status"></div>
@@ -45,6 +45,6 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 window.THREE = THREE;
-for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'carbody', 'view', 'app', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js`; s.onload = ok; s.onerror = no; document.body.append(s); });
+for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'carbody', 'view', 'app', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=2`; s.onload = ok; s.onerror = no; document.body.append(s); });
 document.getElementById('load').remove();
 </script></body></html>
