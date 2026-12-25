@@ -245,7 +245,7 @@ class World {
     if (u.length % 2) throw new Error('Arazi verisi bozuk'); const h = new Int16Array(u.buffer); if (h.length !== t.h.length || !Array.isArray(d.s) || !d.start) throw new Error('Arazi verisi eksik');
     for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
     let k = 0; for (let i = 0; i < d.s.length; i += 2) { t.s.fill(Math.max(0, Math.min(SURF.length - 1, d.s[i] | 0)), k, k + d.s[i + 1]); k += d.s[i + 1]; }
-    this.terrain = t; this.path = null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
+    this.terrain = t; this.path = null; this.stuck = null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
     for (const o of d.objs) if (PIECES[o.type]) this.add(o.type, +o.x || 0, +o.z || 0, +o.yaw || 0, { dy: +o.dy || 0, w: +o.w, h: +o.h, l: +o.l, seed: o.seed | 0 });
     this.rebuild();
   }
@@ -301,5 +301,5 @@ const COURSES = {
   } },
   bos: { name: 'Boş düzlük (kendin yap)', build(w) { w.terrain = new Terrain(200, 1); w.start = { x: 0, z: -20, yaw: 0 }; const nz = noise2(8); fillTerrain(w.terrain, () => 0, (x, z) => nz(x / 9, z / 9) > 0.5 ? 0 : 1); } },
 };
-function loadCourse(w, id) { w.objs = []; w.path = null; COURSES[id].build(w); w.rebuild(); }
+function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; COURSES[id].build(w); w.rebuild(); }
 if (typeof module !== 'undefined') module.exports = { SURF, MAT, Terrain, World, PIECES, COURSES, fillTerrain, noise2, smooth, rng, ova, loadCourse, convexPolys };

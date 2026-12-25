@@ -55,6 +55,16 @@
         }
     } },
 
+    // Halat ve vinç için: çamur çukuru, hendek, kum çanağı, dik set. Ağaçlar bağlama noktasıdır.
+    kurtarma: { name: 'Kurtarma sahası', build(w) {
+      const pit = (x, z, cx, cz, a, b) => Math.max(0, 1 - ((x - cx) / a) ** 2 - ((z - cz) / b) ** 2), up = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      prepare(w, (x, z) => -1.25 * Math.min(1, pit(x, z, 0, -48, 8, 9) * 1.6) - 1.7 * up(5, 1.6, Math.abs(x + 34)) * up(34, 26, Math.abs(z + 20)) - 2.2 * pit(x, z, 34, -30, 13, 13) + 9 * up(26, 39, z) * up(40, 30, Math.abs(x)),
+        (x, z) => pit(x, z, 0, -48, 8, 9) > 0 ? 3 : pit(x, z, 34, -30, 14, 14) > 0 ? 2 : Math.abs(x) < 4 || Math.abs(z + 68) < 4 ? 0 : 1);
+      w.stuck = { x: 0, z: -48, yaw: 0.25 };
+      for (const [x, z] of [[-9, -34], [9, -34], [0, -30], [-11, -58], [11, -60], [-26, -34], [-26, -14], [-42, -22], [-42, -4], [34, -10], [50, -28], [20, -42], [-12, 45], [0, 47], [12, 45], [-24, 46], [24, 46], [-6, 20], [7, 16]]) w.add('agac', x, z, 0, { h: 6 + Math.sin(x * z), w: 2.6 });
+      for (const [x, z] of [[-34, 14], [24, -14], [16, 22], [-16, 23]]) w.add('kaya', x, z, 0, { w: 2.2, h: 1.3, l: 2.2, seed: x + 60 });
+    } },
+
     denge: { name: 'Denge parkuru', build(w) {
       // Uçlarda 1.2 m'lik setler sabit 1:2 rampaları örter.
       const bank = z => Math.max(0, 1.2 - 0.24 * Math.max(0, Math.abs(Math.abs(z - 4) - 9) - 2));

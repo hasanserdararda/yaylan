@@ -95,7 +95,7 @@ function buildCarShell(v, M) {
   const winch = (y, z) => { cyl(M.metal, 0.05, 0.26, 0, y, z, 'x'); for (const s of S) rbox(M.dark, 0.09, 0.13, 0.13, s * 0.17, y, z, 0.02); for (let i = 0; i < 7; i++) ring(M.dark, 0.0001, 0.0001, 0, y, z, 3); };
   const steelBumper = (y, z, w, d) => { rbox(M.dark, w * 2, 0.15, 0.13, 0, y, z, 0.025, (a, b, c) => [a, b, c - d * 0.09 * max(0, abs(a) / w - 0.72) / 0.28]); for (const s of S) { ring(M.red, 0.034, 0.011, s * w * 0.55, y - 0.02, z + d * 0.085, 14); rbox(M.metal, 0.1, 0.02, 0.012, s * w * 0.32, y + 0.03, z + d * 0.066, 0.004); } };
   const chromeBumper = (y, z, w, d, m = M.chrome) => { rbox(m, w * 2, 0.115, 0.07, 0, y, z, 0.032, (a, b, c) => [a, b, c - d * 0.075 * max(0, abs(a) / w - 0.8) / 0.2 + d * 0.03 * (1 - (a / w) ** 2)]); for (const s of S) rbox(M.dark, 0.05, 0.15, 0.06, s * w * 0.36, y, z + d * 0.045, 0.02); };
-  const exhaust = (x, z) => { cyl(M.metal, 0.028, 0.3, x, base + 0.02, z + 0.06); cyl(M.dark, 0.021, 0.302, x, base + 0.02, z + 0.058); };
+  const exhaust = (x, z) => { (group.userData.exh ||= []).push([x, base + 0.02, z - 0.1]); cyl(M.metal, 0.028, 0.3, x, base + 0.02, z + 0.06); cyl(M.dark, 0.021, 0.302, x, base + 0.02, z + 0.058); };
 
   if (st !== 'crawler' && st !== 'buggy') {
     const hat = st === 'hatch', jeep = st === 'jeep', cls = !!B.cls, wag = jeep && !cls, pick = st === 'pickup', truck = st === 'truck', mon = truck && base > 0.3, bedOn = pick || truck, ar = v.arch, sill = base + 0.02, h = hood - 0.02;

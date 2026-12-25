@@ -209,7 +209,7 @@ class Vehicle {
   }
 
   drive(dt) { // motor, tork konvertörü, vites, diferansiyeller, frenler: ardışık itki çözümü
-    const P = this.P, I = this.in, wh = this.wh, GEARS = [P.g1, P.g2, P.g3, P.g4, P.g5], ratio = (this.gear > 0 ? GEARS[this.gear - 1] : this.gear < 0 ? -P.gr : 0) * P.final * (P.lowOn ? P.low : 1), Ie = 0.12 + P.tq * 0.0006;
+    const P = this.P, I = this.in, wh = this.wh, GEARS = [P.g1, P.g2, P.g3, P.g4, P.g5], ratio = (this.free ? 0 : this.gear > 0 ? GEARS[this.gear - 1] : this.gear < 0 ? -P.gr : 0) * P.final * (P.lowOn ? P.low : 1), Ie = 0.12 + P.tq * 0.0006;
     const rpm = this.we * 9.549, x = rpm / P.rpmMax, idle = 850; this.rpm = rpm; this.shiftT = Math.max(0, this.shiftT - dt);
     let thr = this.shiftT > 0 ? 0 : I.thr; const curve = clamp(0.62 + 1.55 * x - 1.45 * x * x, 0, 1.05) * (x > 1 ? clamp(1 - (x - 1) * 25, 0, 1) : 1);
     this.boost += (thr * clamp((rpm - 1200) / 1400, 0, 1) - this.boost) * Math.min(1, dt / (thr > this.boost ? 0.55 : 0.2)); let Te = thr * P.tq * curve * (1 - 0.5 * P.turbo * (1 - this.boost)) - P.tq * P.ebrake * (0.25 + 0.75 * x) * (1 - thr) * clamp((rpm - idle) / 400, 0, 1); if (rpm < idle) Te += (idle - rpm) * 0.5;
@@ -320,7 +320,7 @@ class Sim {
     const mu = [0.68, 0.62, 1.12, 0.8, 0.8, 0.6, 0.62, 0.7], soft = [0.022, 0.018, -0.016, 0.02, 0.006, 0, 0, 0]; // ıslak kum sıkışır, toprak çamurlaşır
     this.S = SURF_.map((s, i) => wet ? { ...s, mu: s.mu * (1 + (mu[i] - 1) * wet), soft: s.soft + soft[i] * wet, rr: s.rr * (1 + 0.3 * wet) } : s);
   }
-  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); while (this.acc >= DT && n < max) { this.world.step(DT); this.collide?.(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
+  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); while (this.acc >= DT && n < max) { this.world.step(DT); this.collide?.(DT); this.pull?.(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
 }
 const SURF_ = typeof SURF !== 'undefined' ? SURF : require('./world.js').SURF;
 if (typeof module !== 'undefined') module.exports = { Vehicle, Sim, HZ, DT, clamp };

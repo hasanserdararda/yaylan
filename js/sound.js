@@ -1,0 +1,102 @@
+// Ses: motor (silindir atışlarından üretilir), egzoz patlamaları, turbo, lastik, rüzgâr, çarpma, vinç. Hazır ses dosyası yoktur.
+'use strict';
+{
+const G = window.oyun, { O, sim, view, store, el, btn, toast } = G;
+const CYL = [2, 3, 4, 5, 6, 8, 10, 12];
+// [anahtar, ad, alt, üst, adım, birim, açıklama]
+const ITEMS = [
+  ['Motor', [['cyl', 'Silindir', 'sel', CYL.map(String), 'Az silindir tek tek vurur, çok silindir pürüzsüz bağırır.'], ['eng', 'Motor sesi', 0, 100, 1, '%', ''], ['pitch', 'Ton', 0.5, 2, 0.01, '×', 'Düşük değer kalın ve ağır, yüksek değer ince ve çığırtkan.'], ['bass', 'Bas', 0, 100, 1, '%', 'Egzozun göğse vuran tarafı.'], ['rough', 'Düzensizlik', 0, 100, 1, '%', 'Atışlar arasındaki fark. Yüksek değer eski, bozuk rölantili motor gibi.'], ['open', 'Egzoz açıklığı', 0, 100, 1, '%', '0 fabrika susturucusu, 100 düz boru.'], ['dist', 'Sertlik', 0, 100, 1, '%', 'Sesi doyurur, hırçınlaştırır.'], ['intake', 'Emme sesi', 0, 100, 1, '%', 'Gaza basınca duyulan hava emişi.']]],
+  ['Çatarapatara', [['pop', 'Sıklık', 0, 100, 1, '%', 'Gazdan çekince, vites atınca ve devir kesicide egzozdan çıkan patlamalar.'], ['popV', 'Şiddet', 0, 100, 1, '%', ''], ['popB', 'Tokluk', 0, 100, 1, '%', 'Düşük değer çıtırtı, yüksek değer top gibi gümleme.'], ['popT', 'Süre', 0.2, 4, 0.1, 's', 'Gazı bıraktıktan sonra ne kadar sürsün.'], ['flame', 'Egzoz alevi', 'sw', null, 'Patlamalarda egzozdan alev çıksın.']]],
+  ['Turbo', [['turbo', 'Islık', 0, 100, 1, '%', 'Gaz verdikçe yükselen turbo ıslığı.'], ['bov', 'Boşaltma', 0, 100, 1, '%', 'Gazdan çekince duyulan hava boşalması.']]],
+  ['Çevre', [['tyre', 'Lastik', 0, 100, 1, '%', ''], ['wind', 'Rüzgâr', 0, 100, 1, '%', ''], ['hit', 'Çarpma', 0, 100, 1, '%', ''], ['winch', 'Vinç', 0, 100, 1, '%', '']]]];
+const BASE = { cyl: 4, eng: 70, pitch: 1, bass: 50, rough: 30, open: 35, dist: 20, intake: 35, pop: 0, popV: 60, popB: 40, popT: 1.2, flame: true, turbo: 0, bov: 0, tyre: 55, wind: 40, hit: 65, winch: 50 };
+const CAR = { klasik: { rough: 40, bass: 55 }, crawler: { cyl: 8, bass: 70, open: 55, rough: 45 }, trophy: { cyl: 8, open: 85, dist: 40, pop: 35, pitch: 1.1 }, kasa: { cyl: 4, pitch: 0.8, rough: 65, bass: 65, dist: 45, turbo: 35, bov: 30 }, kutu: { open: 42, pitch: 1.05 }, tofas: { open: 72, bass: 62, dist: 35, pop: 65, popV: 70 }, broadway: { open: 26, rough: 22 }, buggy: { open: 80, rough: 55, dist: 40, pop: 40, popB: 25 }, canavar: { cyl: 8, open: 100, bass: 88, dist: 55, pitch: 0.85, rough: 50, pop: 50, popV: 85, popB: 75 }, konfor: { cyl: 8, open: 16, bass: 60, rough: 18 } };
+const PRE = [['Fabrika', null], ['Spor egzoz', { open: 75, dist: 35, bass: 60, pop: 30, popV: 55, popB: 35, popT: 0.9 }], ['Çatarapatara', { open: 92, dist: 45, bass: 60, pop: 95, popV: 90, popB: 50, popT: 2.4, flame: true }], ['V8', { cyl: 8, open: 70, bass: 80, rough: 42, pitch: 0.9, dist: 30 }], ['Dizel turbo', { cyl: 4, pitch: 0.78, rough: 70, bass: 70, open: 40, dist: 50, turbo: 60, bov: 60, pop: 0 }], ['Yarış', { cyl: 6, pitch: 1.35, open: 100, bass: 35, rough: 10, dist: 45, intake: 70, pop: 60, popV: 75, popB: 25, popT: 0.8 }], ['Sessiz', { open: 5, dist: 0, intake: 10, pop: 0, turbo: 0, bov: 0, eng: 45 }]];
+const LIM = {}; for (const [, L] of ITEMS) for (const i of L) LIM[i[0]] = i;
+const fac = id => ({ ...BASE, ...CAR[id] });
+function clean(s, id) { const f = fac(id); for (const k in f) { const v = s?.[k], l = LIM[k]; if (typeof v !== typeof f[k]) continue; if (typeof v === 'boolean') f[k] = v; else if (k === 'cyl') { if (CYL.includes(v)) f[k] = v; } else if (isFinite(v)) f[k] = clamp(v, l[2], l[3]); } return f; }
+const load = id => clean(store.get('ses.' + id, null), id);
+const S = () => G.car.ses;
+
+/* ---------- ses üretimi ---------- */
+let ac = null, out, noise, pops, amb, wn, vis = true; const voices = new Map();
+function boot() {
+  if (ac || !O.ses) { if (ac && O.ses && vis && ac.state === 'suspended') ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A({ latencyHint: 'interactive' }); } catch { return; }
+  out = ac.createGain(); out.gain.value = 0; const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 6; c.attack.value = 0.004; out.connect(c); c.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  pops = [0, 1, 2, 3, 4, 5].map(k => { const n = Math.round(ac.sampleRate * 0.16), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), f = 95 + k * 22; let lp = 0; for (let i = 0; i < n; i++) { const t = i / ac.sampleRate, w = Math.random() * 2 - 1; lp += (w - lp) * 0.35; d[i] = Math.min(1, t * 2500) * (lp * 1.5 * Math.exp(-t * (70 + k * 9)) + w * 0.5 * Math.exp(-t * 330) + Math.sin(6.283 * f * t * (1 - t * 1.8)) * 0.9 * Math.exp(-t * 34)); } return b; });
+  const N = (type, f, q) => { const s = ac.createBufferSource(), F = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(out); s.start(0, Math.random()); return { F, g, s }; };
+  amb = { roll: N('lowpass', 260, 0.5), skid: N('bandpass', 950, 2.2), wind: N('bandpass', 600, 0.6) }; { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); o.start(); o2.start(); wn = { o, o2, g }; }
+}
+const RPM0 = 3000, CYC = 8;
+function pulses(s) { // 3000 devirde sekiz motor çevrimi: her silindir atışı bir basınç darbesi
+  const n = Math.round(ac.sampleRate * 0.04), N = n * CYC, b = ac.createBuffer(1, N, ac.sampleRate), d = b.getChannelData(0), c = s.cyl, r = s.rough / 100, V = c === 8 ? [1, 0.62, 0.95, 0.8, 0.55, 1, 0.7, 0.88] : c === 2 ? [1, 0.9] : null, at = c === 2 ? [0, 0.375] : null, tau = 0.0022 + 0.004 / c; let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const own = Array.from({ length: c }, () => 1 - r * 0.45 * R());
+  for (let y = 0; y < CYC; y++) for (let k = 0; k < c; k++) { const p = Math.round((y + (at ? at[k] : k / c) + (R() - 0.5) * r * 0.05) * n), a = own[k] * (V ? 1 - (1 - V[k]) * (0.45 + r) : 1) * (1 - r * 0.35 * R()), L = Math.min(n, Math.round(ac.sampleRate * tau * 7)); for (let i = 0; i < L; i++) { const t = i / ac.sampleRate, e = Math.exp(-t / tau) * Math.min(1, t * 6000), j = ((p + i) % N + N) % N; d[j] += a * (e * Math.cos(6.283 * 170 * t) + e * e * (R() - 0.5) * (0.35 + r * 0.5)); } }
+  let m = 0, pk = 0; for (const x of d) m += x; m /= N; for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(d[i] -= m)); for (let i = 0; i < N; i++) d[i] /= pk; return b;
+}
+const curve = k => { const a = new Float32Array(513), g = 1 + k * 9; for (let i = 0; i < 513; i++) { const x = i / 256 - 1; a[i] = Math.tanh(x * g) / Math.tanh(g); } return a; };
+class Voice {
+  constructor(v) {
+    this.v = v; const g = () => ac.createGain(), f = (t, h, q = 0.7) => { const x = ac.createBiquadFilter(); x.type = t; x.frequency.value = h; x.Q.value = q; return x; }; this.ws = ac.createWaveShaper(); this.lo = f('lowshelf', 160); this.lp = f('lowpass', 900, 0.9); this.res = f('peaking', 420, 1.2); this.eg = g(); this.bp = f('bandpass', 700, 1.1); this.ig = g(); this.bus = g(); this.far = f('lowpass', 18000); this.pan = ac.createStereoPanner ? ac.createStereoPanner() : g(); this.eg.gain.value = this.ig.gain.value = this.bus.gain.value = 0;
+    this.ws.connect(this.lo); this.lo.connect(this.res); this.res.connect(this.lp); this.lp.connect(this.eg); this.eg.connect(this.bus); this.bp.connect(this.ig); this.ig.connect(this.bus); this.bus.connect(this.far); this.far.connect(this.pan); this.pan.connect(out); this.tu = ac.createOscillator(); this.tu.type = 'sine'; this.tg = g(); this.tg.gain.value = 0; this.tu.connect(this.tg); this.tg.connect(this.bus); this.tu.start(); this.ld = this.pl = 0; this.pe = 0; this.rpm = 850; this.nx = 0; this.gear = 1; this.n = 0;
+  }
+  build(s) { const old = this.src; this.src = ac.createBufferSource(); this.src.buffer = pulses(s); this.src.loop = true; this.src.playbackRate.value = this.rpm / RPM0; this.src.connect(this.ws); this.src.connect(this.bp); this.src.start(); if (old) { old.stop(); old.disconnect(); } this.ws.curve = curve(s.dist / 100); this.key = s.cyl + '|' + s.rough + '|' + s.dist; }
+  stop() { try { this.src?.stop(); this.tu.stop(); } catch { } this.pan.disconnect(); }
+  est(v) { // uzak aracın devri pakette yok: teker hızından ve gazdan bulunur
+    const P = v.P, w = v.wh.reduce((a, x) => a + Math.abs(x.om), 0) / 4, Q = [P.g1, P.g2, P.g3, P.g4, P.g5].map(g => w * g * P.final * (P.lowOn ? P.low : 1) * 9.549), up = P.rpmMax * (0.45 + 0.42 * v.in.thr); let g = Q.findIndex(q => q < up); if (g < 0) g = 4; if (g + 1 !== this.gear && this.n++ > 14) { this.gear = g + 1; this.n = 0; } return clamp(Math.max(900 + v.in.thr * 1300, Q[this.gear - 1]), 850, P.rpmMax * 1.02);
+  }
+  step(dt, mine) {
+    const v = this.v, s = v.ses || (v.ses = fac(v.id)), t = ac.currentTime, P = v.P, thr = v.in.thr, set = (p, x, k = 0.04) => p.setTargetAtTime(x, t, k); if (this.key !== s.cyl + '|' + s.rough + '|' + s.dist) this.build(s);
+    const raw = v.ghost ? this.est(v) : v.rpm || 850; this.rpm += (raw - this.rpm) * (1 - Math.exp(-dt * (v.ghost ? 9 : 40))); const x = this.rpm / P.rpmMax, was = this.ld; this.ld += (thr - this.ld) * (1 - Math.exp(-dt * 9));
+    const pr = view.cam.position, d = Math.hypot(v.p[0] - pr.x, v.p[1] - pr.y, v.p[2] - pr.z), pit = mine && view.C.mode === 'kokpit', vol = (mine ? 0.55 + 0.45 / (1 + (d / 16) ** 2) : 1 / (1 + (d / 9) ** 2)) * (pit ? 0.8 : 1), op = s.open / 100;
+    this.near = vol; set(this.bus.gain, vol * s.eng / 70 * (v.p[1] < -100 ? 0 : 1)); set(this.far.frequency, pit ? 1700 : clamp(20000 / (1 + d / 40), 1500, 18000)); if (this.pan.pan) { const q = new THREE.Vector3(...v.p).applyMatrix4(view.cam.matrixWorldInverse); set(this.pan.pan, clamp(q.x / Math.max(6, d), -0.8, 0.8)); }
+    set(this.src.playbackRate, clamp(this.rpm / RPM0 * s.pitch, 0.1, 6), 0.015); const L = 0.32 + 0.68 * this.ld; set(this.lo.gain, -4 + s.bass * 0.2); set(this.res.frequency, 260 + 260 * op + 180 * x); this.res.gain.value = 3 + op * 5; set(this.lp.frequency, 260 + 420 * x + op * (700 + 5200 * L * (0.35 + x))); set(this.eg.gain, (0.16 + 0.3 * op + 0.16 * x) * L * (0.75 + 0.35 * x)); set(this.bp.frequency, 380 + 900 * x); set(this.ig.gain, s.intake / 100 * 0.55 * this.ld * (0.3 + x));
+    const b = v.ghost ? this.ld * x : v.boost || 0; set(this.tu.frequency, 2600 + b * 6500); set(this.tg.gain, s.turbo / 100 * 0.05 * b * b);
+    // gazdan çekiş, vites, devir kesici
+    if (was > 0.45 && thr < 0.12 && x > 0.36) { if (this.pe <= 0) { this.pe = s.popT * (0.5 + x * 0.6); if (s.bov && b > 0.35) this.blow(s.bov / 100 * b); this.ld = Math.min(this.ld, 0.4); } } if (thr > 0.25) this.pe = 0;
+    if ((v.shiftT || 0) > this.pl && thr > 0.5 && s.pop && Math.random() < 0.35 + s.pop / 140) for (let i = 0; i < 1 + s.pop / 34; i++) this.pop(s, i * 0.045 + Math.random() * 0.03, 0.8); this.pl = v.shiftT || 0;
+    let rate = 0; if (s.pop) { if (this.pe > 0) { this.pe -= dt; rate = s.pop / 100 * 26 * (0.35 + 0.65 * Math.min(1, this.pe * 1.5)) * clamp((x - 0.2) * 3, 0, 1); } else if (x > 0.985 && thr > 0.5) rate = s.pop / 100 * 16; } this.nx -= rate * dt; if (rate) while (this.nx < 0) { this.nx += -Math.log(1 - Math.random() * 0.98); this.pop(s, Math.random() * dt, 0.45 + Math.random() * 0.55); }
+  }
+  pop(s, dl, a) {
+    const big = Math.random() < 0.1 + s.popB / 400, B = s.popB / 100, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = pops[Math.floor(Math.random() * 6)]; n.playbackRate.value = (1.9 - B * 1.15) * (0.75 + Math.random() * 0.5) * (big ? 0.7 : 1); f.type = 'lowpass'; f.frequency.value = 900 + 7000 * (1 - B * 0.75); g.gain.value = s.popV / 100 * a * (big ? 1.5 : 0.75) * this.near * s.eng / 70; n.connect(f); f.connect(g); g.connect(this.far); n.start(ac.currentTime + dl); npop++;
+    if (s.flame && (big || Math.random() < 0.3)) setTimeout(() => flame(this.v, (big ? 1.25 : 0.7) * (0.5 + s.popV / 140)), dl * 1000);
+  }
+  blow(a) { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; n.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(1100, t + 0.38); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * 0.5 * this.near, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.42); n.connect(f); f.connect(g); g.connect(this.far); n.start(t, Math.random()); n.stop(t + 0.45); }
+}
+let npop = 0;
+function hit(a) { if (!ac || !O.ses) return; const s = S(), k = clamp(a, 0, 1), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; n.buffer = pops[Math.floor(Math.random() * 3)]; n.playbackRate.value = 0.4 + Math.random() * 0.25; f.type = 'lowpass'; f.frequency.value = 700 + 3500 * k; g.gain.value = s.hit / 100 * (0.35 + k * 1.3); n.connect(f); f.connect(g); g.connect(out); n.start(t); const c = ac.createBufferSource(), h = ac.createBiquadFilter(), q = ac.createGain(); c.buffer = noise; h.type = 'bandpass'; h.frequency.value = 1500 + Math.random() * 1400; h.Q.value = 3; q.gain.setValueAtTime(s.hit / 100 * k * 0.5, t); q.gain.exponentialRampToValueAtTime(0.0005, t + 0.12 + k * 0.3); c.connect(h); h.connect(q); q.connect(out); c.start(t, Math.random()); c.stop(t + 0.5); }
+
+/* ---------- egzoz alevi ---------- */
+const FL = []; let fi = 0;
+function flame(v, a) {
+  if (!view.cars.some(c => c.v === v)) return; if (!FL.length) { const g = new THREE.ConeGeometry(0.5, 1, 9, 1, true); g.translate(0, 0.5, 0); g.rotateX(-Math.PI / 2); for (let i = 0; i < 6; i++) { const G_ = new THREE.Group(), m = [[0xff7a1a, 0.6, 1], [0xffe9a8, 0.9, 0.55]].map(([c, o, k]) => { const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); q.scale.set(k, k, k); G_.add(q); return q; }); G_.visible = false; view.sc.add(G_); FL.push({ G: G_, m, l: 0 }); } }
+  const E = view.cars.find(c => c.v === v).body.userData.exh || [[0.4, v.body.belly + 0.05, v.zr - 0.02]]; for (const e of E) { const f = FL[fi++ % FL.length]; Object.assign(f, { l: 0.09, v, e, a: a * (0.8 + Math.random() * 0.4), r: Math.random() * 6 }); }
+}
+function flames(dt) { for (const f of FL) { f.l -= dt; const on = f.l > 0; f.G.visible = on; if (!on) continue; const k = f.l / 0.09, p = f.v.pt(f.e), q = new THREE.Quaternion(...f.v.q); f.G.position.set(...p); f.G.quaternion.copy(q); const w = f.a * 0.16 * (0.6 + k * 0.5), l = f.a * (0.25 + 0.5 * k); f.G.scale.set(w, w, l); } }
+
+/* ---------- her kare ---------- */
+let dv = 0, dc = null, gv = 0;
+function step(dt, paused) {
+  flames(paused ? 0 : dt); if (!ac) return; const t = ac.currentTime, on = O.ses && !paused && vis; out.gain.setTargetAtTime(on ? (O.sesV / 100) ** 1.5 * 1.5 : 0, t, 0.06); if (!on) return;
+  const L = [...sim.cars, ...(sim.ghosts || [])]; for (const [v, o] of voices) if (!L.includes(v)) { o.stop(); voices.delete(v); } for (const v of L) { let o = voices.get(v); if (!o) { voices.set(v, o = new Voice(v)); } o.step(dt, v === G.car); }
+  const c = G.car, s = c.ses, sp = Math.hypot(...c.v); let sk = 0, hard = 0, on_ = 0; for (const w of c.wh) if (w.on) { on_ += 0.25; sk += Math.max(0, w.sv - 0.9) / 4; hard += [0.3, 0.15, 0.1, 0.15, 0.1, 0.25, 0.7, 1][w.surf] / 4; }
+  const T = s.tyre / 100, set = (p, x) => p.setTargetAtTime(x, t, 0.06); set(amb.roll.g.gain, T * on_ * Math.min(0.5, sp * 0.02 + sk * 0.05)); set(amb.roll.F.frequency, 160 + sp * 22 + hard * 260); set(amb.skid.g.gain, T * Math.min(0.32, sk * 0.09) * (0.3 + hard)); set(amb.skid.F.frequency, 480 + hard * 560 + Math.min(sk, 6) * 30); set(amb.wind.g.gain, s.wind / 100 * Math.min(0.4, (sp / 42) ** 2)); set(amb.wind.F.frequency, 350 + sp * 18);
+  const r = window.HALAT?.mine, u = r && r.u ? 1 : 0, ld = r ? clamp(r.Ts / r.win, 0, 1) : 0; set(wn.g.gain, u * s.winch / 100 * (0.05 + ld * 0.05)); set(wn.o.frequency, u ? (r.u < 0 ? 250 - ld * 120 : 280) : 120); set(wn.o2.frequency, u ? (r.u < 0 ? 503 - ld * 240 : 565) : 240);
+  if (c !== dc) { dc = c; dv = c.dmgV || 0; } else if ((c.dmgV || 0) !== dv) { dv = c.dmgV; const e = (c.dents || []).reduce((m, q) => Math.max(m, q.d), 0), now = performance.now(); if (now - gv > 70 && c.dents?.length) { gv = now; hit(clamp(e * 3 + sp / 25, 0.15, 1)); } }
+}
+function toggle() { O.ses = !O.ses; if (O.ses) boot(); toast('Ses ' + (O.ses ? 'açık' : 'kapalı')); G.panel(); G.save(); }
+
+/* ---------- Ses sekmesi ---------- */
+const keep = () => { store.set('ses.' + O.car, S()); G.save(); };
+const wide = e => { e.classList.add('w'); return e; };
+function rows(row) {
+  const s = S(), o = [], h = t => el('h3', { textContent: t }); o.push(row(['ses', 'Ses', 'sw', null, 'M tuşu da açıp kapatır.'], () => O.ses, v => { O.ses = v; if (v) boot(); G.save(); }), row(['sesV', 'Genel ses', 0, 100, 1, '%', 'Bütün araçlarda geçerlidir. Aşağıdaki ayarlar yalnızca bu araç için saklanır.'], () => O.sesV, v => { O.sesV = v; G.save(); }));
+  o.push(h('Hazır sesler'), el('div', { className: 'row' }, ...PRE.map(([n, p]) => btn(n, false, () => { G.car.ses = p ? { ...s, ...p } : fac(O.car); keep(); G.panel(); toast('Ses: ' + n); }))));
+  for (const [n, L] of ITEMS) { o.push(h(n)); for (const it of L) o.push(it[0] === 'cyl' ? wide(row(it, () => CYL.indexOf(S().cyl), i => { S().cyl = CYL[i]; keep(); })) : row(it, () => S()[it[0]], v => { S()[it[0]] = v; keep(); })); if (n === 'Çatarapatara') o.push(el('div', { className: 'row', style: 'margin:6px 0' }, btn('Patlatıp dinle', false, () => { boot(); const V = voices.get(G.car); if (V) for (let i = 0; i < 9; i++) V.pop(S(), 0.05 + i * 0.09 + Math.random() * 0.06, 0.6 + Math.random() * 0.4); }, 'Sürmeden patlama sesini dene'))); }
+  return o;
+}
+function reset() { G.car.ses = fac(O.car); O.ses = true; O.sesV = 70; keep(); }
+document.addEventListener('visibilitychange', () => { vis = !document.hidden; if (ac) vis && O.ses ? ac.resume() : ac.suspend(); }); for (const e of ['pointerdown', 'keydown']) addEventListener(e, boot, { passive: true });
+window.SES = { step, hit, rows, reset, toggle, load, clean, fac, boot, flame, voices, get ac() { return ac; }, get out() { return out; }, get npop() { return npop; } }; for (const v of sim.cars) v.ses = load(v.id);
+}
