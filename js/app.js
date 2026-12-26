@@ -128,7 +128,7 @@ function row(it, get, set) {
   const [k, n, a, b, st, u, d] = it, id = 'p-' + k + '-' + n.replace(/\W/g, ''), w = el('div', { className: 'pr' }); let desc = d; w.append(el('span', { textContent: n }));
   if (a === 'sel' || a === 'sw') { const L = a === 'sel' ? b : ['Kapalı', 'Açık']; desc = a === 'sel' ? st : st; const r = el('div', { className: 'row' }), dr = () => r.replaceChildren(...L.map((q, i) => btn(q, +get() === i, () => { set(a === 'sw' ? !!i : i); dr(); }))); dr(); if (L.join('').length > 14) w.classList.add('w'); w.append(r); }
   else { const num = el('input', { type: 'number', min: a, max: b, step: st, id: id + 'n', value: +(+get()).toFixed(3) }), rg = el('input', { type: 'range', min: a, max: b, step: st, id, value: get() }); num.setAttribute('aria-label', n); rg.setAttribute('aria-label', n); rg.oninput = () => { num.value = rg.value; set(+rg.value); }; num.onchange = () => { const v = clamp(+num.value || 0, a, b); num.value = rg.value = v; set(v); }; w.append(num, el('small', { textContent: u }), rg); }
-  w.onpointerenter = () => tip(`${n}: ${desc || 'Kaydırarak değiştir, araç anında tepki verir.'}`); return w;
+  w.dataset.k = k; w.dataset.d = desc || ''; w.onpointerenter = () => tip(`${n}: ${desc || 'Kaydırarak değiştir, araç anında tepki verir.'}`); return w;
 }
 const SOFT = [['Pamuk', 0.35, 0.3], ['Yumuşak', 0.65, 0.65], ['Fabrika', 1, 1], ['Sert', 1.8, 1.5], ['Taş', 3.5, 2.4]];
 // drift için gereken motor, direksiyon ve lastik değerleri tek düğmede (araca göre ölçeklenir)
@@ -182,7 +182,7 @@ function panel() {
     out.push(el('h3', { textContent: 'Metin olarak taşı' }), ta, el('div', { className: 'row' }, btn('Metni göster', false, () => { ta.value = JSON.stringify(P); ta.select(); navigator.clipboard?.writeText(ta.value).then(() => toast('Panoya kopyalandı'), () => { }); }), btn('Metinden yükle', false, () => { try { const d = JSON.parse(ta.value); if (!d || typeof d !== 'object' || !d.f || !d.r) throw 0; apply(d); toast('Ayar yüklendi'); } catch { toast('Bu metin bir araç ayarı değil'); } })));
   } else { if (O.tab === 'motor') out.push(el('h3', { textContent: 'Hazır kurulum' }), el('div', { className: 'row', style: 'margin-bottom:4px' }, btn('Fabrika', false, () => setupAs(0), 'Motor, direksiyon ve lastik basıncını fabrikaya döndürür'), btn('Drift', false, () => setupAs(1), 'Arkadan itiş, kilitli arka diferansiyel, çok dönen direksiyon, bol tork'), btn('Ses ayarlarına git', false, () => { O.tab = 'ses'; panel(); save(); })));
     out.push(...list(PARAMS[O.tab].items)); }
-  if (O.tab !== 'kayit') out.unshift(el('div', { className: 'row', style: 'margin:0 0 8px' }, btn('Bu sekmeyi sıfırla', false, resetTab, 'Yalnızca bu sekmedeki ayarları fabrika değerine döndürür')));
+  if (O.tab !== 'kayit' && !window.MOB?.on) out.unshift(el('div', { className: 'row', style: 'margin:0 0 8px' }, btn('Bu sekmeyi sıfırla', false, resetTab, 'Yalnızca bu sekmedeki ayarları fabrika değerine döndürür')));
   B.replaceChildren(...out); B.scrollTop = sc; window.MOB?.tab?.(O.tab);
 }
 
@@ -247,10 +247,11 @@ let last = performance.now(), n = 0;
 const PARK = { w: 0, s: 0, hb: 0, steer: 0 };
 function frame(now, once) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); if (once !== true) view.adapt(now - last); last = now; if (editing) edStep(dt); const I = readInput(dt); window.HALAT?.step(); for (const v of sim.cars) { control(v, v === mate && O.matePark ? PARK : I, dt); window.HALAT?.ctl(v, I); if (v === car) window.MOB?.ctl?.(v); } if (window.NET?.wait) for (const v of sim.cars) Object.assign(v.in, { thr: 0, brk: 1, hb: 1 }); const ts = window.NET?.on ? 1 : O.tscale;
-  if (!paused) { sim.advance(dt * ts); for (const v of sim.cars) v.carve(); stepLap(dt * ts); for (const v of sim.cars) { view.puff(v, dt * ts); const L = world.terrain.half + 15; if (v.broken || v.p[1] < -60 || Math.abs(v.p[0]) > L || Math.abs(v.p[2]) > L) { const b = v.broken; v.p = [0, 5, 0]; v.v = [0, 0, 0]; v.w = [0, 0, 0]; v.q = [0, 0, 0, 1]; for (const w of v.wh) Object.assign(w, { s: 0, vs: 0, om: 0, dx: 0, dy: 0, sink: 0, N: 0 }); v.gf = [0, 0, 0]; spawn(); toast(b ? 'Bu ayarla fizik dağıldı, araç başa alındı' : 'Sahanın dışına çıktın'); } } }
+  const dur = paused || (window.MOB?.dik && !window.NET?.on); // telefon dikken oyun bekler
+  if (!dur) { sim.advance(dt * ts); for (const v of sim.cars) v.carve(); stepLap(dt * ts); for (const v of sim.cars) { view.puff(v, dt * ts); const L = world.terrain.half + 15; if (v.broken || v.p[1] < -60 || Math.abs(v.p[0]) > L || Math.abs(v.p[2]) > L) { const b = v.broken; v.p = [0, 5, 0]; v.v = [0, 0, 0]; v.w = [0, 0, 0]; v.q = [0, 0, 0, 1]; for (const w of v.wh) Object.assign(w, { s: 0, vs: 0, om: 0, dx: 0, dy: 0, sink: 0, N: 0 }); v.gf = [0, 0, 0]; spawn(); toast(b ? 'Bu ayarla fizik dağıldı, araç başa alındı' : 'Sahanın dışına çıktın'); } } }
   const pOn = !$('panel').classList.contains('off') && innerWidth > 820 && !window.MOB?.on; view.off = editing ? [-150, 0] : window.MOB?.off?.() || [pOn ? 175 : 0, innerHeight * (view.C.mode === 'kokpit' ? 0 : 0.09)];
-  window.NET?.step(dt); view.render(car, paused ? 0 : dt); window.NET?.labels(); if (n++ % 3 === 0) tele(); window.HALAT?.render(); window.SES?.step(dt, paused);
+  window.NET?.step(dt); view.render(car, dur ? 0 : dt); window.NET?.labels(); if (n++ % 3 === 0) tele(); window.HALAT?.render(); window.SES?.step(dt, dur);
   if (once !== true) requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame); window.oyun = { changed, setupAs, btn, save, setPark, swapCars, get mate() { return mate; }, get paused() { return paused; }, startSlot, world, sim, view, O, get car() { return car; }, keys, frame, $, el, store, toast, applyWorld, loadC, setMate, spawn, setEdit, panel, gates, fmt, get lap() { return lap; }, get editing() { return editing; }, resume() { paused = false; }, startRace() { lap.race = true; lap.end = false; lap.run = true; lap.t = 0; lap.i = 0; lap.prev = null; view.gateColors(0); } };
+requestAnimationFrame(frame); window.oyun = { resetTab, changed, setupAs, btn, save, setPark, swapCars, get mate() { return mate; }, get paused() { return paused; }, startSlot, world, sim, view, O, get car() { return car; }, keys, frame, $, el, store, toast, applyWorld, loadC, setMate, spawn, setEdit, panel, gates, fmt, get lap() { return lap; }, get editing() { return editing; }, resume() { paused = false; }, startRace() { lap.race = true; lap.end = false; lap.run = true; lap.t = 0; lap.i = 0; lap.prev = null; view.gateColors(0); } };
 }
