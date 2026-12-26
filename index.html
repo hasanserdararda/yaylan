@@ -49,6 +49,6 @@
 <script type="module">
 const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
 window.THREE = THREE;
-for (const f of ['world', 'parcalar', 'courses-extra', 'course-zirve', 'course-cifte', 'course-yilan', 'course-gorev', 'vehicles', 'physics', 'crash', 'rope', 'romork', 'carbody', 'oto-toros', 'oto-broadway', 'oto-tofas', 'oto-kutu','oto-klasik','oto-crawler','oto-trophy','oto-kasa','oto-buggy','oto-canavar','oto-konfor', 'aksam', 'view', 'ui', 'mobile', 'masa', 'app', 'yapim', 'winch', 'sound', 'romork-model', 'gorev', 'net', 'paylas']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=27`; s.onload = ok; s.onerror = no; document.body.append(s); });
+await Promise.all(['world', 'parcalar', 'courses-extra', 'course-zirve', 'course-cifte', 'course-yilan', 'course-gorev', 'vehicles', 'physics', 'crash', 'rope', 'romork', 'carbody', 'oto-toros', 'oto-broadway', 'oto-tofas', 'oto-kutu','oto-klasik','oto-crawler','oto-trophy','oto-kasa','oto-buggy','oto-canavar','oto-konfor', 'aksam', 'view', 'ui', 'mobile', 'masa', 'app', 'yapim', 'winch', 'sound', 'romork-model', 'gorev', 'net', 'paylas'].map(f => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = `js/${f}.js?v=27`; s.onload = ok; s.onerror = no; document.body.append(s); }))); // birlikte iner, sırayla çalışır
 requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('load').remove()));
 </script></body></html>
