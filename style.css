@@ -110,3 +110,4 @@ details{border-top:1px solid var(--p2);margin-top:6px}summary{display:flex;align
 @media(prefers-reduced-motion:reduce){#toast,#spd{transition:none}.masa #sheet{animation:none}}
 
 .mob #body select{min-height:44px}
+#drift b:empty{display:none}

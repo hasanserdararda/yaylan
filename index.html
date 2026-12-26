@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1f3a3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yaylan"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=13"></head><body>
+<link rel="stylesheet" href="style.css?v=14"></head><body>
 <canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
 <header id="top">
   <strong>Yaylan</strong>
@@ -47,6 +47,6 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 window.THREE = THREE;
-for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'ui', 'mobile', 'masa', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=13`; s.onload = ok; s.onerror = no; document.body.append(s); });
+for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'ui', 'mobile', 'masa', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=14`; s.onload = ok; s.onerror = no; document.body.append(s); });
 document.getElementById('load').remove();
 </script></body></html>
