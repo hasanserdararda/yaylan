@@ -13,7 +13,7 @@
   const baslik = mk('h2'), bGeri = ib('geri', 'Bütün ayarlar', () => git('oyun')), bKapat = ib('kapat', 'Oyuna dön', () => kapat()), ust = mk('header', { id: 'must' }, bGeri, baslik); let eminT;
   const bSil = ib('sifir', 'Bu bölümü sıfırla', () => { if (bSil.classList.contains('emin')) { emin(false); G().resetTab(); } else { emin(true); eminT = setTimeout(() => emin(false), 3000); } }); const emin = v => { clearTimeout(eminT); bSil.classList.toggle('emin', v); bSil.replaceChildren(v ? 'Sıfırlansın mı?' : sim('sifir')); }; ust.append(bSil, bKapat);
   const kart = ([k, t]) => kb(k === 'fren' ? 'fren_' : k, t, () => git(k)), grup = (t, L) => [mk('h3', { textContent: t }), mk('div', { className: 'kartlar' }, ...L.map(kart))];
-  const AD = { sus: 'Süspansiyon', lastik: 'Tekerlek', govde: 'Denge', motor: 'Motor', fren: 'Direksiyon ve fren', surus: 'Hız ve çekiş', gor: 'Görünüm', kayit: 'Kayıtlı ayarlar', dok: 'Kontroller', kam: 'Kamera', ses: 'Ses', dunya: 'Dünya ve grafik', halat: 'Halat ve vinç', gorev: 'Görevler' }, al = (...L) => L.map(k => [k, AD[k]]);
+  const AD = { sus: 'Süspansiyon', lastik: 'Tekerlek', govde: 'Denge', motor: 'Motor', fren: 'Direksiyon ve fren', surus: 'Hız ve çekiş', gor: 'Görünüm', kayit: 'Kayıtlı ayarlar', dok: 'Kontroller', kam: 'Kamera', ses: 'Ses', dunya: 'Dünya ve grafik', halat: 'Halat ve vinç', gorev: 'Görev ve römork' }, al = (...L) => L.map(k => [k, AD[k]]);
   const left = mk('div', { id: 'mleft' }), kay = mk('div', { id: 'mkay' }), sheet = mk('div', { id: 'sheet' }, ust, $('panel')); W.append(sheet); $('body').before(kay); kay.append(left, $('body')); W.append($('spd'));
   $('spdModes').before(mk('h3', { textContent: 'Hız' })); $('stModes').before(mk('h3', { textContent: 'Direksiyon bırakılınca' }));
   // bölüm sayfası: önce en çok kullanılanlar, kalanı katlı. Açık bölümler ve kaydırma yeri hatırlanır.
@@ -24,7 +24,7 @@
     else if (t === 'dok' || t === 'ses' || t === 'dunya') { let g = null, ilk = true; for (const e of L) { if (e.tagName === 'H3') { g = kat(t, e.textContent, [], ilk); ilk = false; e.replaceWith(g); } else if (g) g.append(e); } }
   }
   kay.addEventListener('scroll', () => { if (sonT) yerK[sonT] = kay.scrollTop; }, { passive: true });
-  const sekme = t => { emin(false); sheet.dataset.tab = t; const evde = t === 'oyun', y = yerK[t] || 0; sonT = null; baslik.textContent = evde ? 'Yaylan' : AD[t] || t; bGeri.hidden = evde; bSil.hidden = evde || t === 'surus' || t === 'kayit' || t === 'gorev'; katla(t); kay.scrollTop = y; sonT = t; yerK[t] = y; };
+  const sekme = t => { emin(false); sheet.dataset.tab = t; const evde = t === 'oyun', y = yerK[t] || 0; sonT = null; baslik.textContent = evde ? 'Yaylan' : AD[t] || t; bGeri.hidden = evde; bSil.hidden = evde || t === 'surus' || t === 'kayit'; katla(t); kay.scrollTop = y; sonT = t; yerK[t] = y; };
   // o: { kapat, hizli, oyun, alt }
   const kur = o => { kapat = o.kapat; left.append($('top'), mk('div', { id: 'mev' }, o.hizli, ...grup('Araç', al('sus', 'lastik', 'motor', 'surus', 'govde', 'fren', 'gor', 'kayit')), ...grup('Oyun', al(...o.oyun)), mk('div', { className: 'kartlar alt' }, ...o.alt)), $('drv'), mk('h3', { id: 'trh', textContent: 'Çekiş ve yükseklik' }), $('trac'), $('cams')); return { sheet, kay }; };
   const UI = window.UI = { SIM, mk, b, sim, ib, kb, git, kur, tab: sekme };

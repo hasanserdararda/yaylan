@@ -4,9 +4,9 @@
 'use strict';
 {
 const G = window.oyun, { $, el, store, toast, O, world, sim, view } = G;
-const VER = 7, MAX = 4, LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PRE = 'yaylan-oda-', ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const VER = 8, MAX = 4, LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PRE = 'yaylan-oda-', ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const WK = ['g', 'grip', 'wet', 'wind', 'windD', 'therm', 'bump', 'dmg'], COL = ['#ff8a3c', '#4fb8ff', '#a8d86a', '#f06bb5'];
-const NF = 49, RATE = 1 / 30, DELAY = 0.1; // NF: durum paketindeki sayı adedi, DELAY: uzak araç bu kadar geriden çizilir
+const NF = 64, RATE = 1 / 30, DELAY = 0.1; // NF: durum paketindeki sayı adedi, DELAY: uzak araç bu kadar geriden çizilir
 const now = () => performance.now() / 1000, num = (x, a, b, d) => typeof x === 'number' && isFinite(x) ? clamp(x, a, b) : d;
 const T0 = now(), nameOf = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 16) || 'Sürücü';
 
@@ -30,11 +30,11 @@ function setPeer(id, m) {
   if (m.name !== undefined) p.name = nameOf(m.name); if (m.car !== undefined && Object.hasOwn(CARS, m.car)) { const old = p.v; if (old) { view.removeCar(old); sim.ghosts = sim.ghosts.filter(g => g !== old); } const v = new Vehicle(clean(m.car, m.P), lookBody(m.car, m.G), sim); v.look = cleanLook(m.G); v.ghost = true; v.id = m.car; v.ses = SES.clean(m.S, m.car); if (old) HALAT.swap(old, v, p.car !== m.car); v.dv = [0, 0, 0]; if (old && p.car === m.car) v.dents = old.dents; view.buildCar(v); v.p = [0, -500, 0]; sim.ghosts.push(v); p.lead = DELAY; p.v = v; p.car = m.car; p.fresh = true; }
   ui(); return p;
 }
-function dropPeer(id, quiet) { allow.delete(id); deny.delete(id); for (const q of P.values()) if (q.rope?.t === id) q.rope = null; const p = P.get(id); if (!p) return; if (p.v) { HALAT.gone(p.v); view.removeCar(p.v); sim.ghosts = sim.ghosts.filter(g => g !== p.v); } p.tag.remove(); P.delete(id); if (!quiet) toast(p.name + ' ayrıldı'); ui(); }
+function dropPeer(id, quiet) { allow.delete(id); deny.delete(id); for (const q of P.values()) if (q.rope?.t === id) q.rope = null; const p = P.get(id); if (!p) return; p.rom?.goz.sil(); p.rom = null; if (p.v) { HALAT.gone(p.v); view.removeCar(p.v); sim.ghosts = sim.ghosts.filter(g => g !== p.v); } p.tag.remove(); P.delete(id); if (!quiet) toast(p.name + ' ayrıldı'); ui(); }
 
 function pack() {
   const v = G.car, a = new Float32Array(NF); a[0] = me; a[1] = now() - T0; a.set(v.p, 2); a.set(v.q, 5); a.set(v.v, 9); a[12] = v.lifts[0]; a[13] = v.lifts[1]; a[14] = v.in.thr; a[47] = v.rpm || 850; a[48] = v.beats % 65536;
-  v.wh.forEach((w, i) => a.set([w.s, w.om, w.defl || 0, w.on ? w.surf : -1, w.sv || 0, w.sink || 0, w.st || 0, w.cam || 0], 15 + i * 8)); return a;
+  v.wh.forEach((w, i) => a.set([w.s, w.om, w.defl || 0, w.on ? w.surf : -1, w.sv || 0, w.sink || 0, w.st || 0, w.cam || 0], 15 + i * 8)); if (window.GOREV) a.set(GOREV.paket(), 49); return a;
 }
 function gotState(id, buf) {
   if (!(buf instanceof ArrayBuffer) || buf.byteLength !== NF * 4) return false; const a = new Float32Array(buf); for (const x of a) if (!isFinite(x) || Math.abs(x) > 1e5) return false;
@@ -57,7 +57,7 @@ function pose(p, dt) {
     w.hub = v.pt([w.side * PP.track / 2, w.s, (w.front ? 1 : -1) * PP.wb / 2]); w.lon = v.dir([Math.sin(w.st), 0, Math.cos(w.st)]); w.a = v.dir([Math.cos(w.st), 0, -Math.sin(w.st)]); w.vs = 0; const r = PP.R - w.defl; w.c = w.hub.map((x, n) => x - up[n] * r);
     for (let r0 = 0; r0 < NR; r0++) { const c = -RS[r0], d = w.on && c > 0.05 ? Math.max(0, PP.R - r / c) : 0; for (let q0 = 0; q0 < NS; q0++) w.prev[q0 * NR + r0] = d; } if (p.fresh) w.lastC = null;
   });
-  p.fresh = false; if (now() - p.at < 0.4) { v.carve(); view.puff(v, dt); }
+  p.fresh = false; if (now() - p.at < 0.4) { v.carve(); view.puff(v, dt); } window.GOREV?.uzak(p, Array.from(B[B.length - 1].subarray(49)), dt);
 }
 
 /* ---------- her kare ---------- */
