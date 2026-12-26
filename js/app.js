@@ -51,7 +51,7 @@ function readInput(dt) {
   gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected) || null; let w = down('w', 'arrowup') ? 1 : 0, s = down('s', 'arrowdown') ? 1 : 0, hb = down(' ') ? 1 : 0; const lr = (down('a', 'arrowleft') ? 1 : 0) - (down('d', 'arrowright') ? 1 : 0);
   if (O.st === 'normal') steer = lr; else if (O.st === 'kalici') steer = clamp(steer + lr * dt * car.P.steerV / car.P.steerMax * 0.6, -1, 1);
   if (gp) { const d = Math.abs(gp.axes[0]) > 0.08 ? -gp.axes[0] : 0; if (d || gp.used) { steer = Math.sign(d) * d * d * 0.5 + d * 0.5; gp.used = 1; } w = Math.max(w, gp.buttons[7]?.value || 0); s = Math.max(s, gp.buttons[6]?.value || 0); hb = Math.max(hb, gp.buttons[0]?.value || 0); }
-  const M = window.MOB; if (M?.on) { w = Math.max(w, M.w); s = Math.max(s, M.s); hb = Math.max(hb, M.hb); if (!lr && !gp) steer = M.steer(steer, O, car.P.steerMax); M.draw(steer, car.P.autoG); }
+  const M = window.MOB; if (M?.on) { const q = M.step(dt, O, car.P.steerMax); if (!lr && !gp) steer = q; w = Math.max(w, M.w); s = Math.max(s, M.s); hb = Math.max(hb, M.hb); M.draw(steer, car.P.autoG); }
   if (editing) { w = s = 0; hb = 1; } return { w, s, hb, steer };
 }
 function control(v, I, dt) { // istek → gaz/fren. Hız sınırı ve sabit hız burada
@@ -99,7 +99,7 @@ cv.addEventListener('pointermove', e => {
   if (editing) edHover(e); else window.HALAT?.hover(e.clientX, e.clientY); const o = ptr.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; return; }
   if (!drag) return; drag.m += Math.abs(dx) + Math.abs(dy); if (editing && edDrag(e)) return; const C = view.C; C.idle = 0;
   if (editing && drag.b === 2) { const k = C.dist * 0.0016, s = Math.sin(C.yaw), c = Math.cos(C.yaw); C.focus[0] -= (dx * c + dy * s) * k; C.focus[2] -= (-dx * s + dy * c) * k; clampF(); return; }
-  C.yaw -= dx * 0.006; C.pitch = clamp(C.pitch + dy * 0.005, C.mode === 'arac' || C.mode === 'teker' ? -1.4 : -0.35, 1.54); save();
+  const kh = window.MOB?.kam || 1; C.yaw -= dx * 0.006 * kh; C.pitch = clamp(C.pitch + dy * 0.005 * kh * (window.MOB?.kamT || 1), C.mode === 'arac' || C.mode === 'teker' ? -1.4 : -0.35, 1.54); save();
 });
 const up = e => { if (ptr.delete(e.pointerId) && drag) { if (editing) edUp(e); else if (e.type === 'pointerup' && !drag.b && drag.m < 7) window.HALAT?.click(e.clientX, e.clientY); } if (!ptr.size) drag = null; pinch = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 const clampF = () => { const f = view.C.focus, h = world.terrain.half; f[0] = clamp(f[0], -h, h); f[2] = clamp(f[2], -h, h); };
@@ -121,6 +121,7 @@ function trac() {
 
 /* ---------- ayar paneli ---------- */
 const TABS = [['sus', 'Süspansiyon'], ['gor', 'Görünüm'], ['lastik', 'Tekerlek'], ['govde', 'Denge'], ['motor', 'Motor'], ['fren', 'Direksiyon'], ['dunya', 'Dünya'], ['halat', 'Halat'], ['ses', 'Ses'], ['kam', 'Kamera'], ['kayit', 'Kayıt']], RB = new Set(['tread', 'wb', 'track', 'R', 'W', 'rim', 'type', 'cargo', 'cargoZ', 'cargoY']);
+if (window.MOB?.on) TABS.unshift(...MOB.tabs);
 const tip = t => { if (t) $('tip').textContent = t; };
 let refreshT; function changed(k) { car.refresh(); trac(); if (RB.has(k)) { clearTimeout(refreshT); refreshT = setTimeout(() => view.buildCar(car), 30); } save(); }
 function row(it, get, set) {
@@ -137,6 +138,7 @@ function setupAs(d) { const F = makeSetup(O.car), P = car.P; for (const t of ['m
 const WTAB = ['tscale', 'g', 'grip', 'wet', 'wind', 'windD', 'therm', 'bump', 'dmg', 'steady', 'holdB', 'shakeHz', 'shake'], CAM0 = { dist: 7, fov: 55, soft: 0.35 };
 function resetTab() {
   const t = O.tab, F = makeSetup(O.car), P = car.P, n = TABS.find(q => q[0] === t)[1];
+  if (t === 'dok') { window.MOB.reset(); panel(); return toast('Kontroller sıfırlandı'); }
   if (t === 'gor') { setLook({ c: null, r: null, rc: null }); return toast('Fabrika görünümü'); }
   if (t === 'kam') Object.assign(view.C, CAM0); else if (t === 'ses') window.SES?.reset(); else if (t === 'halat') for (const k of ['hStr', 'hBrk', 'hWin', 'hSpd', 'hMax']) O[k] = O0[k]; else if (t === 'dunya') { if (window.NET?.guest) return toast('Dünya ayarlarını odayı açan belirler'); for (const k of WTAB) O[k] = O0[k]; applyWorld(); }
   else { if (t === 'sus') { P.f = F.f; P.r = F.r; P.autoH = F.autoH; } else for (const [k] of PARAMS[t].items) P[k] = F[k]; if (P.autoG && car.gear < 1) car.gear = 1; car.refresh(); trac(); view.buildCar(car); }
@@ -153,9 +155,10 @@ function lookPanel() {
     el('p', { style: 'margin:12px 0 0;color:var(--dim)', textContent: 'Her aracın görünümü ayrı saklanır. Odadaki arkadaşların da seçtiğin rengi ve jantı görür.' })];
 }
 function panel() {
-  if (!car) return; const P = car.P, B = $('body'), sc = B.dataset.t === O.tab ? B.scrollTop : 0; B.dataset.t = O.tab; $('tabs').replaceChildren(...TABS.map(([k, n]) => btn(n, O.tab === k, () => { O.tab = k; panel(); save(); }))); const out = [];
+  if (!car) return; if (!TABS.some(q => q[0] === O.tab)) O.tab = window.MOB?.on ? 'oyun' : 'sus'; const P = car.P, B = $('body'), sc = B.dataset.t === O.tab ? B.scrollTop : 0; B.dataset.t = O.tab; $('tabs').replaceChildren(...TABS.map(([k, n]) => btn(n, O.tab === k, () => { O.tab = k; panel(); save(); }))); const out = [];
   const list = (its) => its.map(it => row(it, () => P[it[0]], v => { if (it[0] === 'rpmMax' && P.cutRPM === P.rpmMax) { P.cutRPM = v; for (const e of B.querySelectorAll('[id^="p-cutRPM-"]')) e.value = v; } P[it[0]] = v; if (it[0] === 'autoG' && v && car.gear < 1) car.gear = 1; changed(it[0]); }));
-  if (O.tab === 'gor') out.push(...lookPanel()); else if (O.tab === 'sus') {
+  if (O.tab === 'oyun' || O.tab === 'surus') { B.replaceChildren(); return MOB.tab(O.tab); }
+  if (O.tab === 'dok') out.push(...MOB.panel(el, btn, row, car, changed)); else if (O.tab === 'gor') out.push(...lookPanel()); else if (O.tab === 'sus') {
     const F = makeSetup(O.car); out.push(el('h3', { textContent: 'Hazır sertlikler' }), el('div', { className: 'row' }, ...SOFT.map(([n, k, c]) => btn(n, false, () => { for (const a of ['f', 'r']) for (const [q, m] of [['k', k], ['cb', c], ['cr', c], ['arb', k]]) { const it = AXLE_PARAMS.find(i => i[0] === q); P[a][q] = clamp(Math.round(F[a][q] * m / it[4]) * it[4], it[2], it[3]); } changed('k'); panel(); toast('Süspansiyon: ' + n); }))));
     out.push(el('h3', { textContent: 'Hangi aks' }), el('div', { className: 'row' }, ...[['both', 'İkisi'], ['f', 'Ön'], ['r', 'Arka']].map(([k, n]) => btn(n, O.axle === k, () => { O.axle = k; panel(); save(); })))); const A = O.axle === 'r' ? ['r'] : O.axle === 'f' ? ['f'] : ['f', 'r'];
     if (O.axle === 'both') out.push(el('p', { style: 'margin:6px 0;color:var(--dim)', textContent: 'Ön aksın değerleri görünür. Değiştirdiğin ayar iki aksa birden yazılır.' }));
@@ -180,7 +183,7 @@ function panel() {
   } else { if (O.tab === 'motor') out.push(el('h3', { textContent: 'Hazır kurulum' }), el('div', { className: 'row', style: 'margin-bottom:4px' }, btn('Fabrika', false, () => setupAs(0), 'Motor, direksiyon ve lastik basıncını fabrikaya döndürür'), btn('Drift', false, () => setupAs(1), 'Arkadan itiş, kilitli arka diferansiyel, çok dönen direksiyon, bol tork'), btn('Ses ayarlarına git', false, () => { O.tab = 'ses'; panel(); save(); })));
     out.push(...list(PARAMS[O.tab].items)); }
   if (O.tab !== 'kayit') out.unshift(el('div', { className: 'row', style: 'margin:0 0 8px' }, btn('Bu sekmeyi sıfırla', false, resetTab, 'Yalnızca bu sekmedeki ayarları fabrika değerine döndürür')));
-  B.replaceChildren(...out); B.scrollTop = sc;
+  B.replaceChildren(...out); B.scrollTop = sc; window.MOB?.tab?.(O.tab);
 }
 
 /* ---------- gösterge ---------- */
@@ -192,7 +195,7 @@ function dash() {
 $('target').oninput = e => setT(+e.target.value); $('gas').oninput = e => { O.gas = +e.target.value; dash(); save(); }; $('step').oninput = e => { O.step = +e.target.value; dash(); save(); };
 const g2 = $('tele').getContext('2d'); let peak = [0, 0, 0, 0];
 function tele() {
-  const g = g2, v = car, P = v.P; $('kmh').textContent = Math.round(Math.abs(v.speed()) * 3.6); $('gear').textContent = v.gear < 0 ? 'G' : v.gear === 0 ? 'B' : v.gear + (P.lowOn ? ' arazi' : ''); const lim = Math.min(P.cutRPM, P.rpmMax); $('rpm').style.setProperty('--cut', P.lim ? 100 * lim / P.rpmMax + '%' : '-10%'); $('rpm').title = P.lim ? 'Kesici ' + lim + ' d/d' : 'Kesici kapalı'; $('rpm').firstChild.style.width = clamp(v.rpm / P.rpmMax * 100, 0, 100) + '%'; $('rpm').firstChild.style.background = v.rpm > (P.lim ? lim : P.rpmMax) * 0.93 ? 'var(--bad)' : 'var(--ok)'; const sd = v.steer * 57.3; $('wheel').firstChild.style.left = 50 - sd / P.steerMax * 48 + '%'; $('stO').textContent = Math.abs(sd).toFixed(0) + '°' + (sd > 0.5 ? ' sol' : sd < -0.5 ? ' sağ' : '');
+  const g = g2, v = car, P = v.P; $('kmh').textContent = Math.round(Math.abs(v.speed()) * 3.6); $('gear').textContent = v.gear < 0 ? 'G' : v.gear === 0 || (v.free && window.MOB?.menu) ? 'B' : v.gear + (P.lowOn ? ' arazi' : ''); const lim = Math.min(P.cutRPM, P.rpmMax); $('rpm').style.setProperty('--cut', P.lim ? 100 * lim / P.rpmMax + '%' : '-10%'); $('rpm').title = P.lim ? 'Kesici ' + lim + ' d/d' : 'Kesici kapalı'; $('rpm').firstChild.style.width = clamp(v.rpm / P.rpmMax * 100, 0, 100) + '%'; $('rpm').firstChild.style.background = v.rpm > (P.lim ? lim : P.rpmMax) * 0.93 ? 'var(--bad)' : 'var(--ok)'; const sd = v.steer * 57.3; $('wheel').firstChild.style.left = 50 - sd / P.steerMax * 48 + '%'; $('stO').textContent = Math.abs(sd).toFixed(0) + '°' + (sd > 0.5 ? ' sol' : sd < -0.5 ? ' sağ' : '');
   if (!$('tele').offsetWidth) return; g.clearRect(0, 0, 560, 396); g.font = '600 22px Barlow, sans-serif'; g.textAlign = 'center'; const tot = v.M * 9.81;
   // sıcaklıklar: ön sol, ön sağ, arka sol, arka sağ
   if (O.therm) [['Lastik', 'tT', 45, 115, 356], ['Fren', 'bT', 60, 350, 386]].forEach(([n, k, lo, hi, y]) => { g.textAlign = 'left'; g.fillStyle = '#9fb8b2'; g.fillText(n + ' °C', 28, y); g.textAlign = 'center'; v.wh.forEach((w, i) => { const t = w[k]; g.fillStyle = t > hi ? '#ff5a4d' : t > lo ? '#ff8a3c' : '#f1f5f0'; g.fillText(Math.round(t), 200 + i * 98, y); }); });
@@ -238,14 +241,14 @@ function edStep(dt) { const C = view.C, k = C.dist * dt * 0.9, f = (down('w', 'a
 $('car').append(...Object.entries(CARS).map(([k, c]) => el('option', { value: k, textContent: c.name, title: c.note }))); $('car').onchange = e => { setCar(e.target.value); e.target.blur(); }; $('course').onchange = e => { loadC(e.target.value); e.target.blur(); if (editing) edPanel(); };
 $('bReset').onclick = righten; $('bFix').onclick = repair; $('bStart').onclick = () => spawn('kapi'); $('bEdit').onclick = () => setEdit(!editing); $('bHelp').onclick = () => $('help').showModal(); $('hClose').onclick = () => $('help').close(); $('bPanel').onclick = () => { O.hideP = !O.hideP; $('panel').classList.toggle('off', O.hideP); save(); };
 document.addEventListener('click', e => { if (e.target.tagName === 'BUTTON' && !e.target.closest('dialog')) e.target.blur(); });
-new ResizeObserver(() => { const y = $('top').getBoundingClientRect().bottom + 8 + 'px'; $('cams').style.top = $('peers').style.top = $('edit').style.top = $('lap').style.top = y; }).observe($('top')); applyWorld(); loadC(O.course); view.setQ(O.q); setCar(O.car); { const a = O.autoMate; if (O.mate) { setMate(O.mate); O.autoMate = a; } stuckMate(); if (world.stuck) spawn(); } if (innerWidth < 821 && O.hideP === undefined) O.hideP = true; $('panel').classList.toggle('off', !!O.hideP); dash(); cams(); $('tip').textContent = (window.MOB?.on ? 'Bir ayara dokun, ne işe yaradığı burada yazsın.' : 'Bir ayarın üzerine gel, ne işe yaradığı burada yazsın.');
+new ResizeObserver(() => { const y = $('top').getBoundingClientRect().bottom + 8 + 'px'; $('cams').style.top = $('peers').style.top = $('edit').style.top = $('lap').style.top = y; }).observe($('top')); applyWorld(); loadC(O.course); view.setQ(O.q); setCar(O.car); { const a = O.autoMate; if (O.mate) { setMate(O.mate); O.autoMate = a; } stuckMate(); if (world.stuck) spawn(); } if (innerWidth < 821 && O.hideP === undefined) O.hideP = true; $('panel').classList.toggle('off', !!O.hideP); dash(); cams(); $('tip').textContent = (window.MOB?.on ? '' : 'Bir ayarın üzerine gel, ne işe yaradığı burada yazsın.');
 if (window.MOB?.on) window.MOB.open(); else if (!store.get('seen', false)) { store.set('seen', true); $('help').showModal(); }
 let last = performance.now(), n = 0;
 const PARK = { w: 0, s: 0, hb: 0, steer: 0 };
 function frame(now, once) {
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); if (once !== true) view.adapt(now - last); last = now; if (editing) edStep(dt); const I = readInput(dt); window.HALAT?.step(); for (const v of sim.cars) { control(v, v === mate && O.matePark ? PARK : I, dt); window.HALAT?.ctl(v, I); } if (window.NET?.wait) for (const v of sim.cars) Object.assign(v.in, { thr: 0, brk: 1, hb: 1 }); const ts = window.NET?.on ? 1 : O.tscale;
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); if (once !== true) view.adapt(now - last); last = now; if (editing) edStep(dt); const I = readInput(dt); window.HALAT?.step(); for (const v of sim.cars) { control(v, v === mate && O.matePark ? PARK : I, dt); window.HALAT?.ctl(v, I); if (v === car) window.MOB?.ctl?.(v); } if (window.NET?.wait) for (const v of sim.cars) Object.assign(v.in, { thr: 0, brk: 1, hb: 1 }); const ts = window.NET?.on ? 1 : O.tscale;
   if (!paused) { sim.advance(dt * ts); for (const v of sim.cars) v.carve(); stepLap(dt * ts); for (const v of sim.cars) { view.puff(v, dt * ts); const L = world.terrain.half + 15; if (v.broken || v.p[1] < -60 || Math.abs(v.p[0]) > L || Math.abs(v.p[2]) > L) { const b = v.broken; v.p = [0, 5, 0]; v.v = [0, 0, 0]; v.w = [0, 0, 0]; v.q = [0, 0, 0, 1]; for (const w of v.wh) Object.assign(w, { s: 0, vs: 0, om: 0, dx: 0, dy: 0, sink: 0, N: 0 }); v.gf = [0, 0, 0]; spawn(); toast(b ? 'Bu ayarla fizik dağıldı, araç başa alındı' : 'Sahanın dışına çıktın'); } } }
-  const pOn = !$('panel').classList.contains('off') && innerWidth > 820 && !window.MOB?.on; view.off = editing ? [-150, 0] : [pOn ? 175 : 0, innerHeight * (view.C.mode === 'kokpit' ? 0 : 0.09)];
+  const pOn = !$('panel').classList.contains('off') && innerWidth > 820 && !window.MOB?.on; view.off = editing ? [-150, 0] : window.MOB?.off?.() || [pOn ? 175 : 0, innerHeight * (view.C.mode === 'kokpit' ? 0 : 0.09)];
   window.NET?.step(dt); view.render(car, paused ? 0 : dt); window.NET?.labels(); if (n++ % 3 === 0) tele(); window.HALAT?.render(); window.SES?.step(dt, paused);
   if (once !== true) requestAnimationFrame(frame);
 }
