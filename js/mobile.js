@@ -2,16 +2,9 @@
 (() => {
   const on = /[?&]mobil=1/.test(location.search) || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches);
   const $ = id => document.getElementById(id), D = document, H = D.documentElement, W = D.body, cl = (x, a, b) => Math.max(a, Math.min(b, x));
-  const MOB = window.MOB = { on, w: 0, s: 0, hb: 0, cur: 0, kam: 1, menu: false, bos: true, tabs: [['oyun', 'Menü'], ['surus', 'Sürüş'], ['dok', 'Kontroller']] }; if (!on) return;
+  const MOB = window.MOB = { on, w: 0, s: 0, hb: 0, cur: 0, kam: 1, menu: false, bos: true, tabs: [['oyun', 'Menü'], ['surus', 'Hız ve çekiş'], ['dok', 'Kontroller']] }; if (!on) return;
   W.classList.add('mob'); Object.assign(QUAL.oto, { pr: 1.25, sh: 1024, grass: 0.45 }); // telefonda hafif başla
-  const mk = (tag, o = {}, ...k) => { const e = Object.assign(D.createElement(tag), o); e.append(...k); return e; }, b = (t, f) => mk('button', { textContent: t, onclick: f });
-  // çizgi simgeler: 24×24
-  const SIM = { cevir: 'M8.5 2.5h7a1.5 1.5 0 0 1 1.5 1.5v9M7 4v12a1.5 1.5 0 0 0 1.5 1.5H11M14 21.5h6.5a1.5 1.5 0 0 0 1.5-1.5v-4M19.5 18.5l2.5-2.5M3 14.5a7 7 0 0 0 4.5 6.5M3 14.5l-1.5 2M3 14.5l2 1.5', menu: 'M4 7h16M4 12h16M4 17h16', kapat: 'M6 6l12 12M18 6L6 18', geri: 'M15 5l-7 7 7 7', sifir: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', duzelt: 'M12 2.5v6M9 5.5l3-3 3 3M4 18v-3.5l2-3.5h12l2 3.5V18zM7 18v2.5M17 18v2.5', basa: 'M6 21V4h12l-3 4 3 4H6', halat: 'M12 3v7.5M12 10.5a4.7 4.7 0 1 1-4.7 4.7', onar: 'M14.5 6.5a4.5 4.5 0 0 0-6 5.600L3.5 17 7 20.5l4.900-5a4.5 4.5 0 0 0 5.600-6l-3 3-2.900-.6-.6-2.900z', tam: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
-    gaz: 'M8.5 3h7l2 18h-11zM9 8.5h6.300M8.5 13h7.300M8 17.5h8.300', fren: 'M4 6h16v9H4zM8.5 6v9M12 6v9M15.5 6v9M12 15v5', el: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M10 16V8.5h2.7a2.300 2.300 0 0 1 0 4.7H10', arti: 'M6 14l6-6 6 6', eksi: 'M6 10l6 6 6-6',
-    sus: 'M7 3h10M7 21h10M16 5.5L8 8l8 2.7-8 2.600 8 2.7-8 2.5', lastik: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7', govde: 'M12 4v16M7 20h10M4 7.5h16M5 7.5L2.5 13h5zM19 7.5L16.5 13h5z', motor: 'M7 8h9l2 2.5h3v6h-3L16 19H9l-3-3H3v-5h4zM9 4.5h6M12 4.5V8', fren2: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M3.5 12H10M14 12h6.5M12 14v6.5', surus: 'M4.5 18a9 9 0 1 1 15 0M12 14l4-5', gor: 'M12 3s6 6.7 6 11a6 6 0 0 1-12 0c0-4.300 6-11 6-11z', dok: 'M7 7.5h10a4.5 4.5 0 0 1 4.5 4.5v2.5a3 3 0 0 1-5.5 1.5H8a3 3 0 0 1-5.5-1.5V12A4.5 4.5 0 0 1 7 7.5zM8 10v4M6 12h4M16.5 12h.01', ses: 'M4 10v4h3l5 4V6l-5 4zM15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11', dunya: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12h17M12 3.5c4 4.5 4 12.5 0 17M12 3.5c-4 4.5-4 12.5 0 17', kayit: 'M6.5 4h11v16.5L12 16.5l-5.5 4z', parkur: 'M3 19h18M5 19l5-10 4 5.5L18 7l2 12', arkadas: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M3 19.5a6 6 0 0 1 12 0M16 5.300a3 3 0 0 1 0 5.5M18 14a6 6 0 0 1 3 5.5', yardim: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M9.5 9.7a2.5 2.5 0 1 1 3.7 2.200c-.8.5-1.200.9-1.200 1.900M12 16.800h.01' }; SIM.fren_ = SIM.fren2; SIM.kam = SIM.kamera;
-  const sim = k => { const q = D.createElementNS('http://www.w3.org/2000/svg', 'svg'), t = D.createElementNS('http://www.w3.org/2000/svg', 'path'); q.setAttribute('viewBox', '0 0 24 24'); q.setAttribute('aria-hidden', 'true'); t.setAttribute('d', SIM[k]); q.append(t); return q; };
-  const ib = (k, t, f) => { const e = mk('button', { className: 'ib', title: t, onclick: f }, sim(k)); e.setAttribute('aria-label', t); return e; }; // yalnız simge
-  const kb = (k, t, f) => mk('button', { className: 'kb', onclick: f }, sim(k), mk('span', { textContent: t })); // simge ve ad
+  const { mk, b, sim, ib, kb } = UI;
   // geri alınamayan işler basılı tutunca olur
   const tut = (e, f) => { let z, id = null; const bit = v => { if (v.pointerId !== id) return; id = null; if (!z) return; clearTimeout(z); z = 0; e.classList.remove('tutuyor'); G().toast('Başa dönmek için basılı tut'); }; e.onclick = null; e.classList.add('uzun'); e.onpointerdown = v => { if (id !== null) return; id = v.pointerId; v.preventDefault(); e.classList.add('tutuyor'); z = setTimeout(() => { z = 0; e.classList.remove('tutuyor'); navigator.vibrate?.(15); f(); }, 700); }; e.onpointerup = e.onpointercancel = e.onpointerleave = e.onlostpointercapture = bit; return e; };
   const G = () => window.oyun, full = () => D.fullscreenElement || D.webkitFullscreenElement, can = !!(H.requestFullscreen || H.webkitRequestFullscreen), app = navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;
@@ -34,16 +27,10 @@
   const sonraki = () => { const e = $('cams').querySelector('.on + button:not([title^="L:"])') || $('cams').firstElementChild; e.click(); G().toast('Kamera: ' + e.textContent); };
   const BAR = [['k', 'Kamera', sonraki, 'kamera'], ['d', 'Düzelt', () => $('bReset').click(), 'duzelt'], ['b', 'Başa dön', () => $('bStart').click(), 'basa'], ['h', 'Halat', () => $('bRope').click(), 'halat']];
   const barB = BAR.map(([k, t, f, q]) => { const e = ib(q, t, () => { if (!MOB.duzen) f(); }); return k === 'b' ? tut(e, () => { if (!MOB.duzen) f(); }) : e; }), bar = mk('nav', { id: 'mbar' }, ...barB);
-  // menü: ana sayfa (araç, parkur, hızlı işler, bölümler) ve bölüm sayfaları
-  const git = t => { G().O.tab = t; G().panel(); G().save(); }, kapa = f => () => { menu(false); f(); };
-  const baslik = mk('h2'), bGeri = ib('geri', 'Bütün ayarlar', () => git('oyun')), bKapat = ib('kapat', 'Oyuna dön', () => menu(false)), ust = mk('header', { id: 'must' }, bGeri, baslik); let eminT;
-  const bSil = ib('sifir', 'Bu bölümü sıfırla', () => { if (bSil.classList.contains('emin')) { emin(false); G().resetTab(); } else { emin(true); eminT = setTimeout(() => emin(false), 3000); } }); const emin = v => { clearTimeout(eminT); bSil.classList.toggle('emin', v); bSil.replaceChildren(v ? 'Sıfırlansın mı?' : sim('sifir')); }; ust.append(bSil, bKapat);
-  const tFull = kb('tam', 'Tam ekran', toggleFull), hizli = mk('div', { className: 'hizli' }, kb('duzelt', 'Düzelt', kapa(BAR[1][2])), tut(kb('basa', 'Başa dön'), kapa(BAR[2][2])), kb('onar', 'Onar', () => $('bFix').click()), kb('halat', 'Halat', kapa(BAR[3][2]))); if (!app) hizli.append(tFull);
-  const kart = ([k, t]) => kb(k === 'fren' ? 'fren_' : k, t, () => git(k)), grup = (t, L) => [mk('h3', { textContent: t }), mk('div', { className: 'kartlar' }, ...L.map(kart))];
-  const AD = { sus: 'Süspansiyon', lastik: 'Tekerlek', govde: 'Denge', motor: 'Motor', fren: 'Direksiyon ve fren', surus: 'Hız ve çekiş', gor: 'Görünüm', kayit: 'Kayıtlı ayarlar', dok: 'Kontroller', kam: 'Kamera', ses: 'Ses', dunya: 'Dünya ve grafik', halat: 'Halat ve vinç' }, al = (...L) => L.map(k => [k, AD[k]]);
-  const ev = mk('div', { id: 'mev' }, hizli, ...grup('Araç', al('sus', 'lastik', 'motor', 'surus', 'govde', 'fren', 'gor', 'kayit')), ...grup('Oyun', al('dok', 'kam', 'ses', 'dunya', 'halat')), mk('div', { className: 'kartlar alt' }, kb('arkadas', 'Arkadaşla oyna', kapa(() => $('bNet').click())), kb('parkur', 'Parkur yap', kapa(() => $('bEdit').click())), kb('yardim', 'Yardım', kapa(() => start.showModal()))));
-  const left = mk('div', { id: 'mleft' }), kay = mk('div', { id: 'mkay' }), sheet = mk('div', { id: 'sheet' }, ust, $('panel')); W.append(sheet, bBos); $('body').before(kay); kay.append(left, $('body')); W.append($('spd')); left.append($('top'), ev, $('drv'), $('trac'), $('cams')); $('tip').textContent = '';
-  $('spdModes').before(mk('h3', { textContent: 'Hız' })); $('stModes').before(mk('h3', { textContent: 'Direksiyon bırakılınca' })); $('trac').before(mk('h3', { id: 'trh', textContent: 'Çekiş ve yükseklik' }));
+  const kapa = f => () => { menu(false); f(); }, tFull = kb('tam', 'Tam ekran', toggleFull), hizli = mk('div', { className: 'hizli' }, kb('duzelt', 'Düzelt', kapa(BAR[1][2])), tut(kb('basa', 'Başa dön'), kapa(BAR[2][2])), kb('onar', 'Onar', () => $('bFix').click()), kb('halat', 'Halat', kapa(BAR[3][2]))); if (!app) hizli.append(tFull);
+  const { sheet, kay } = UI.kur({ kapat: () => menu(false), hizli, oyun: ['dok', 'kam', 'ses', 'dunya', 'halat'], alt: [kb('arkadas', 'Arkadaşla oyna', kapa(() => $('bNet').click())), kb('parkur', 'Parkur yap', kapa(() => $('bEdit').click())), kb('yardim', 'Yardım', kapa(() => start.showModal()))] }); W.append(bBos); $('tip').textContent = '';
+  // ayarın adına dokununca açıklaması altında açılır
+  kay.addEventListener('click', v => { const e = v.target.closest('.pr>span')?.parentNode; if (e?.dataset.d) e.classList.toggle('ac'); });
   const fs = () => { tFull.lastChild.textContent = full() ? 'Küçült' : 'Tam ekran'; }; for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, fs);
   // ayar çubukları: yalnızca yana sürükleyince değişir. Dokunmak ve menüyü kaydırmak değeri bozmaz, değer parmağa atlamaz.
   { let c = null; const son = v => { if (!c || v.pointerId !== c.id) return; const q = c; c = null; if (q.on) { q.r.classList.remove('tut'); q.r.dispatchEvent(new Event('change', { bubbles: true })); } };
@@ -57,17 +44,6 @@
       const r = c.r, e = r.value; r.value = c.v + dx / c.w * (r.max - r.min); if (r.value !== e) r.dispatchEvent(new Event('input', { bubbles: true }));
     });
     W.addEventListener('pointerup', son); W.addEventListener('pointercancel', son); }
-  // bölüm sayfası: önce en çok kullanılanlar, kalanı katlı. Açık bölümler ve kaydırma yeri hatırlanır.
-  const TEMEL = { sus: 'k cb cr lift arb psi', lastik: 'R W mu', govde: 'mass cargo comY track', motor: 'tq rpmMax lim turbo autoG shT', fren: 'steerMax steerV brake bias abs' }, acik = {}, yerK = {}; let sonT;
-  const kat = (t, ad, L, ac) => { const k = t + ad, e = mk('details', { open: acik[k] ?? ac }, mk('summary', { textContent: ad }), ...L); e.addEventListener('toggle', () => { acik[k] = e.open; }); return e; };
-  function katla(t) {
-    const B = $('body'), L = [...B.children]; if (TEMEL[t]) { const T = new Set(TEMEL[t].split(' ')), R = L.filter(e => e.dataset.k && !T.has(e.dataset.k) && e.dataset.k !== 'autoH'); if (R.length) B.append(kat(t, 'Gelişmiş ayarlar', R, false)); }
-    else if (t === 'dok' || t === 'ses' || t === 'dunya') { let g = null, ilk = true; for (const e of L) { if (e.tagName === 'H3') { g = kat(t, e.textContent, [], ilk); ilk = false; e.replaceWith(g); } else if (g) g.append(e); } }
-  }
-  kay.addEventListener('scroll', () => { if (sonT) yerK[sonT] = kay.scrollTop; }, { passive: true });
-  MOB.tab = t => { emin(false); sheet.dataset.tab = t; const evde = t === 'oyun', y = yerK[t] || 0; sonT = null; baslik.textContent = evde ? 'Yaylan' : AD[t] || t; bGeri.hidden = evde; bSil.hidden = evde || t === 'surus' || t === 'kayit'; katla(t); kay.scrollTop = y; sonT = t; yerK[t] = y; };
-  // ayarın adına dokununca açıklaması altında açılır
-  kay.addEventListener('click', v => { const e = v.target.closest('.pr>span')?.parentNode; if (e?.dataset.d) e.classList.toggle('ac'); });
   // menü ekranın bir bölümünü kaplar, araba kalan boşluğun ortasına kayar
   MOB.off = () => { if (!MOB.menu) return null; const r = sheet.getBoundingClientRect(); return [r.width / 2, innerHeight * 0.04]; };
 
