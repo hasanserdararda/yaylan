@@ -13,9 +13,9 @@
 
   /* ---------- kontrol ayarları ---------- */
   const EK = [['v', 'Arazi vitesi'], ['j', 'Ön kilit'], ['n', 'Orta kilit'], ['b', 'Arka kilit'], ['y', 'Çekiş'], ['o', 'Onar'], ['.', 'Diğer araç'], ['t', 'Ağır çekim'], ['u', 'Halatı sar'], ['i', 'Halatı bırak'], ['g', 'Saydam gövde']];
-  const D0 = { tur: 0, mes: 78, teker: 220, egim: 28, olu: 3, egri: 1.4, enc: 100, hiz: 20, don: 20, ters: false, gazT: 0, frenT: 0, pmin: 15, pyol: 75, pegri: 1, pbas: 20, pbir: 20, tut: false, hbT: 0, boy: 100, say: 62, solak: false, titres: false, kam: 1, kamT: false, hbG: true, bar: 'k', ek: '', msay: 0, mboy: 43, kenar: 34, sade: true, yer: {}, surum: 0 };
+  const D0 = { tur: 2, mes: 78, teker: 220, egim: 28, olu: 3, egri: 1.4, enc: 100, hiz: 20, don: 20, ters: false, gazT: 0, frenT: 0, pmin: 15, pyol: 75, pegri: 1, pbas: 20, pbir: 20, tut: false, hbT: 0, boy: 100, say: 62, solak: false, titres: false, kam: 1, kamT: false, hbG: true, bar: 'k', ek: '', msay: 0, mboy: 43, kenar: 52, sade: true, yer: {}, surum: 0 };
   const D0E = { say: 72, bar: 'kdbh', mboy: 48 };
-  const oku = () => { const o = structuredClone(D0); try { const s = JSON.parse(localStorage.getItem('yaylan.dokunma') || '{}'); for (const k in o) if (typeof s[k] === typeof o[k] && s[k] !== null) o[k] = s[k]; if (s.say && o.surum < 2) { if (o.say === D0E.say) o.say = D0.say; if (o.bar === D0E.bar) o.bar = D0.bar; if (o.mboy === D0E.mboy) o.mboy = D0.mboy; } if (o.surum < 3 && o.say === 30) o.say = D0.say; } catch { } o.surum = 3; return o; }; // eski fabrika değerleri yenisiyle değişir
+  const oku = () => { const o = structuredClone(D0); try { const s = JSON.parse(localStorage.getItem('yaylan.dokunma') || '{}'); for (const k in o) if (typeof s[k] === typeof o[k] && s[k] !== null) o[k] = s[k]; if (s.say && o.surum < 2) { if (o.say === D0E.say) o.say = D0.say; if (o.bar === D0E.bar) o.bar = D0.bar; if (o.mboy === D0E.mboy) o.mboy = D0.mboy; } if (o.surum < 3 && o.say === 30) o.say = D0.say; if (o.surum < 4) { if (o.tur === 0) o.tur = 2; if (o.kenar === 34) o.kenar = D0.kenar; } } catch { } o.surum = 4; return o; }; // eski fabrika değerleri yenisiyle değişir
   let A = oku(), yt; const yaz = () => { clearTimeout(yt); yt = setTimeout(() => { try { localStorage.setItem('yaylan.dokunma', JSON.stringify(A)); } catch { } }, 250); };
 
   /* ---------- üst çubuk ve menü ---------- */
@@ -144,7 +144,7 @@
 
   /* ---------- açılış ---------- */
   const go = mk('button', { className: 'on', textContent: can && !app ? 'Tam ekran oyna' : 'Oyna', onclick: () => { start.close(); if (A.tur === 3) egimAc(); if (can && !app) goFull(); } });
-  const start = mk('dialog', { id: 'mstart' }, mk('h2', { textContent: 'Yaylan' }), mk('p', { textContent: 'Solda direksiyon, sağda el freni, fren ve gaz var. Pedalın ne kadar üstüne basarsan o kadar güç verir. Boş alanda sürüklersen kamera döner, iki parmakla yakınlaşır.' }), mk('p', { textContent: 'Araç, parkur ve bütün ayarlar soldaki menü simgesinde.' }));
+  const start = mk('dialog', { id: 'mstart' }, mk('h2', { textContent: 'Yaylan' }), mk('p', { textContent: 'Solda çevirdiğin direksiyon, sağda el freni, fren ve gaz var. Pedalın ne kadar üstüne basarsan o kadar güç verir. Boş alanda sürüklersen kamera döner, iki parmakla yakınlaşır.' }), mk('p', { textContent: 'Araç, parkur ve bütün ayarlar soldaki menü simgesinde.' }));
   if (!can && !app) start.append(mk('p', { className: 'ipucu', textContent: 'Bu tarayıcı sayfayı tam ekran yapamıyor. Safari’de Paylaş düğmesine basıp Ana Ekrana Ekle’yi seç. Oyunu oradan açınca tam ekran çalışır.' }));
   start.append(mk('div', { className: 'row' }, go)); if (can && !app) start.lastChild.append(b('Böyle oyna', () => { start.close(); if (A.tur === 3) egimAc(); })); W.append(start);
   MOB.open = () => { if (yatikMi.matches) { ilk = true; return yonBak(); } if (A.tur === 3) addEventListener('pointerup', egimAc, { once: true }); }; $('bHelp').addEventListener('click', () => { $('help').close(); start.showModal(); }); uygula();

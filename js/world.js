@@ -80,9 +80,11 @@ class Terrain {
       }
       this.h[k] = Math.max(-30, Math.min(160, this.h[k]));
     }
-    if (mode !== 'paint') { const q = this.rn, f = v => clamp01((v + H) / (2 * H)) * (q - 1) | 0, a0 = f(x - r), a1 = f(x + r), b0 = f(z - r), b1 = f(z + r); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) this.rut[i + j * q] = this.trk[i + j * q] = 0; this.dirty.push([a0, b0, a1 + 1, b1 + 1]); }
+    if (mode !== 'paint') this.izSil(x - r, z - r, x + r, z + r);
     return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
   }
+  // dikdörtgendeki tekerlek izlerini siler
+  izSil(x0, z0, x1, z1) { const H = this.half, q = this.rn, f = v => clamp01((v + H) / (2 * H)) * (q - 1) | 0, a0 = f(x0), a1 = f(x1), b0 = f(z0), b1 = f(z1); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) this.rut[i + j * q] = this.trk[i + j * q] = 0; this.dirty.push([a0, b0, a1 + 1, b1 + 1]); }
 }
 
 /* ---------- Convex parçalar: düzlem listesi [nx,ny,nz,d], n·p <= d ---------- */

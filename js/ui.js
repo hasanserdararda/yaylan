@@ -27,5 +27,5 @@
   const sekme = t => { emin(false); sheet.dataset.tab = t; const evde = t === 'oyun', y = yerK[t] || 0; sonT = null; baslik.textContent = evde ? 'Yaylan' : AD[t] || t; bGeri.hidden = evde; bSil.hidden = evde || t === 'surus' || t === 'kayit'; katla(t); kay.scrollTop = y; sonT = t; yerK[t] = y; };
   // o: { kapat, hizli, oyun, alt }
   const kur = o => { kapat = o.kapat; left.append($('top'), mk('div', { id: 'mev' }, o.hizli, ...grup('Araç', al('sus', 'lastik', 'motor', 'surus', 'govde', 'fren', 'gor', 'kayit')), ...grup('Oyun', al(...o.oyun)), mk('div', { className: 'kartlar alt' }, ...o.alt)), $('drv'), mk('h3', { id: 'trh', textContent: 'Çekiş ve yükseklik' }), $('trac'), $('cams')); return { sheet, kay }; };
-  const UI = window.UI = { mk, b, sim, ib, kb, git, kur, tab: sekme };
+  const UI = window.UI = { SIM, mk, b, sim, ib, kb, git, kur, tab: sekme };
 })();
