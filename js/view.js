@@ -363,13 +363,13 @@ class View {
     if (C.mode === 'takip') { // yaw: 0 = arkadan
       if (Math.abs(fw[1]) < 0.9) C.base = wrap(C.base + wrap(head - C.base) * (C.soft <= 0.01 ? 1 : 1 - Math.exp(-dt / (C.soft * 0.9))));
       if (!C.lock && C.idle > 2.5 && Math.abs(v.speed()) > 1) { C.yaw = wrap(C.yaw) * Math.exp(-dt * 1.6); C.pitch += (0.28 - C.pitch) * (1 - Math.exp(-dt * 1.2)); }
-      const o = orb(C.base + Math.PI + C.yaw, C.pitch, C.dist); look = C.foc; pos = look.map((q, i) => q + o[i]);
+      const ek = C.ek || 0, o = orb(C.base + Math.PI + C.yaw, C.pitch + ek * 0.03, C.dist + ek); look = C.foc; pos = look.map((q, i) => q + o[i]);
     } else if (C.mode === 'dunya') { const o = orb(C.yaw, C.pitch, C.dist); look = C.foc; pos = look.map((q, i) => q + o[i]); }
     else if (C.mode === 'arac') { // yön ve konum araca bağlı; yatma, yunuslama ve zıplama kameraya geçmez
       const y = v.p[1] + v.body.hood * 0.55; let a = C.arm; if (!a || a.v !== v || Math.hypot(v.p[0] - a.x, v.p[2] - a.z) > 5) a = C.arm = { v, y, h: head, up: 0 };
       a.x = v.p[0]; a.z = v.p[2]; if (Math.abs(fw[1]) < 0.9) a.h = wrap(a.h + wrap(head - a.h) * (1 - Math.exp(-dt / 0.12)));
       a.y += (y - a.y) * (1 - Math.exp(-dt / 0.6)); a.y = clamp(a.y, y - 1.2, y + 1.2);
-      const o = orb(a.h + Math.PI + C.yaw, C.pitch, C.dist); look = [a.x, a.y, a.z]; pos = look.map((q, i) => q + o[i]);
+      const ek = C.ek || 0, o = orb(a.h + Math.PI + C.yaw, C.pitch + ek * 0.03, C.dist + ek); look = [a.x, a.y, a.z]; pos = look.map((q, i) => q + o[i]);
       const need = Math.max(0, W.height(pos[0], pos[2]) + 0.3 - pos[1]); a.up += (need - a.up) * (1 - Math.exp(-dt / (need > a.up ? 0.08 : 0.6))); pos[1] += a.up; }
     else if (C.mode === 'kokpit') { const B = v.body, S = this.cars.find(q => q.v === v)?.body.userData.eye, e = v.pt(S || [0.25, B.roof - 0.28, 0.05]), o = v.dir(orb(-C.yaw * 1, -C.pitch + 0.28, 1)); pos = e; look = e.map((q, i) => q + o[i]); up = v.up(); fov = Math.max(C.fov, 65); }
     else if (C.mode === 'teker') { const w = v.wh[C.wheel], a = [w.side * v.P.track / 2 * 0.7, 0.05, (w.front ? 1 : -1) * v.P.wb / 2], o = orb((w.side > 0 ? 1 : -1) * (w.front ? 1.05 : 2.1) + C.yaw, C.pitch - 0.1, Math.max(0.9, C.dist * 0.32)), p = v.pt(a), g = v.dir(o); look = p; pos = p.map((q, i) => q + g[i]); up = v.up(); }

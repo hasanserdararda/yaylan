@@ -31,7 +31,7 @@
       const yol = p[2] - dis * d * 0.07 * Math.sin(s / 17) * sm(0, 0.12, p[3]) + 0.11 * Math.sin(s / 1.15) * sm(0.16, 0.3, nz(s / 24, 8) - 0.34) * (dis > 0 ? 1 : 0.35) * sm(0.96, 0.9, p[3]);
       return dag + (yol - dag) * sm(6.2, 3.1, d);
     }, (x, z) => { const [d] = yakin(x, z), e = d + (nz(x / 3, z / 3) - 0.5) * 1.3; return e < 3.1 || Math.hypot(x, z) < 9 ? 0 : nz(x / 8, z / 8 + 4) > 0.68 ? 6 : 1; });
-    const yon = i => Math.atan2(Y[i + 2][0] - Y[i][0], Y[i + 2][1] - Y[i][1]); w.start = { x: Y[4][0], z: Y[4][1], yaw: yon(4) };
+    const yon = i => Math.atan2(Y[i + 2][0] - Y[i][0], Y[i + 2][1] - Y[i][1]); w.start = { x: Y[12][0], z: Y[12][1], yaw: yon(12) };
     for (const i of [32, 110, 190, 270, 345, 412]) w.add('kapi', Y[i][0], Y[i][1], yon(i), { w: 5.4 });
     for (let i = 0; i < 130; i++) { const a = i * 2.4, r = 20 + 74 * Math.sqrt(i / 130), x = Math.sin(a) * r, z = Math.cos(a) * r; if (yakin(x, z)[0] < 6.5) continue; w.add(i % 4 ? 'agac' : 'kaya', x, z, i, i % 4 ? { h: 4.6 + 2 * Math.sin(i), w: 2.5 } : { w: 1.8, h: 1, l: 1.7, seed: i }); }
     w.yol = Y;

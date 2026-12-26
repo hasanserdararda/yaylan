@@ -384,7 +384,7 @@ class Sim {
     const mu = [0.68, 0.62, 1.12, 0.8, 0.8, 0.6, 0.62, 0.7], soft = [0.022, 0.018, -0.016, 0.02, 0.006, 0, 0, 0]; // ıslak kum sıkışır, toprak çamurlaşır
     this.S = SURF_.map((s, i) => wet ? { ...s, mu: s.mu * (1 + (mu[i] - 1) * wet), soft: s.soft + soft[i] * wet, rr: s.rr * (1 + 0.3 * wet) } : s);
   }
-  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); while (this.acc >= DT && n < max) { this.world.step(DT); this.collide?.(DT); this.pull?.(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
+  advance(sec, max = 60) { this.acc += sec; let n = 0; if (this.acc >= DT) for (const c of this.cars) c.near = this.world.near(c.p[0], c.p[2], c.p[1], c.reach + 1.5 + Math.hypot(...c.v) * 0.05); if (this.acc >= DT) this.romork?.yakin(); while (this.acc >= DT && n < max) { this.world.step(DT); this.collide?.(DT); this.pull?.(DT); if (this.romork) this.tow(DT); for (const c of this.cars) c.step(DT); this.acc -= DT; n++; } if (n >= max) this.acc = 0; return n; }
 }
 const SURF_ = typeof SURF !== 'undefined' ? SURF : require('./world.js').SURF;
 if (typeof module !== 'undefined') module.exports = { Vehicle, Sim, HZ, DT, clamp };
