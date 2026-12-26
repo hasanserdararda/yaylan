@@ -145,7 +145,10 @@ class View {
     const N = n + 1, hg = t.h, o = t.cell < 1 ? 2 : 1, cv = this.cv = this.cv?.length === N * N ? this.cv : new Float32Array(N * N); for (let j = Math.max(o, z0 - 3); j < Math.min(N - o, z1 + 4); j++) for (let i = Math.max(o, x0 - 3); i < Math.min(N - o, x1 + 4); i++) { const k = i + j * N; cv[k] = clamp(hg[k] - (hg[k - o] + hg[k + o] + hg[k - o * N] + hg[k + o * N]) / 4, -0.34, 0.16); }
     for (let j = Math.max(0, (z0 - 1) * e); j < Math.min(n, z1 + 2) * e; j++) for (let i = Math.max(0, (x0 - 1) * e); i < Math.min(n, x1 + 2) * e; i++) {
       const ci = clamp(Math.floor(i / e), 1, n - 2), cj = clamp(Math.floor(j / e), 1, n - 2), l = (i + j * e * n) * 4; let s = t.s[ci + cj * n], q = s, f = 0;
-      if (!one[ci + cj * n]) {
+      if (t.sf) { // sık boya: çevredeki 3x3 gözün ağırlığı, düzgün ince kenar
+        const S = t.sf, m = 2 * n, a = clamp(i, 1, m - 2), b = clamp(j, 1, m - 2), k = a + b * m; s = q = S[k];
+        if (S[k - 1] !== s || S[k + 1] !== s || S[k - m] !== s || S[k + m] !== s || S[k - m - 1] !== s || S[k - m + 1] !== s || S[k + m - 1] !== s || S[k + m + 1] !== s) { W.fill(0); for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) W[S[k + x + y * m]] += (x ? 1 : 2) * (y ? 1 : 2); s = 0; for (let h = 1; h < 8; h++) if (W[h] > W[s]) s = h; q = s ? 0 : 1; for (let h = 0; h < 8; h++) if (h !== s && W[h] > W[q]) q = h; f = W[q] / (W[s] + W[q]); }
+      } else if (!one[ci + cj * n]) {
         const x = (i + 0.5) / e - 0.5, z = (j + 0.5) / e - 0.5, u = clamp(x - ci, -0.5, 0.5), v = clamp(z - cj, -0.5, 0.5); W.fill(0);
         for (let b = -1; b < 2; b++) { const wb = b ? 0.5 * (0.5 + b * v) ** 2 : 0.75 - v * v; for (let a = -1; a < 2; a++) W[t.s[ci + a + (cj + b) * n]] += wb * (a ? 0.5 * (0.5 + a * u) ** 2 : 0.75 - u * u); }
         s = 0; for (let h = 1; h < 8; h++) if (W[h] > W[s]) s = h; q = s ? 0 : 1; for (let h = 0; h < 8; h++) if (h !== s && W[h] > W[q]) q = h; if (!W[q]) q = s;
@@ -193,21 +196,23 @@ class View {
     if (M) g.applyMatrix4(M); const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(col); for (const x of q.attributes.position.array) O.P.push(x); for (const x of q.attributes.normal.array) O.N.push(x); for (let i = 0; i < q.attributes.position.count; i++) O.C.push(c.r, c.g, c.b); return O;
   }
   treeGeo(kind) { // birim boyda ağaç: 0-1 çam, 2 yapraklı
-    const T = THREE, O = { P: [], C: [], N: [] }, R = rng(kind * 9 + 4), tri = (a, b, c, n, col) => { O.P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { O.N.push(...n); O.C.push(col.r, col.g, col.b); } }; this.addG(O, new T.CylinderGeometry(0.012, 0.036, 0.96, 8).translate(0, 0.46, 0), 0x5a4030);
+    const T = THREE, O = { P: [], C: [], N: [] }, R = rng(kind * 9 + 4), tri = (a, b, c, n, col) => { O.P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { O.N.push(...n); O.C.push(col.r, col.g, col.b); } }; if (kind < 3) this.addG(O, new T.CylinderGeometry(0.012, 0.036, 0.96, 8).translate(0, 0.46, 0), 0x5a4030);
+    if (kind === 3) { for (let i = 0; i < 420; i++) { const a = R() * 6.283, u = R(), q = Math.sqrt(1 - u * u), rr = 0.62 + R() * 0.32, n = [Math.cos(a) * q, u + 0.25, Math.sin(a) * q], p = [n[0] * 0.48 * rr, 0.1 + u * 0.74 * rr, n[2] * 0.48 * rr], col = new T.Color([0x55753a, 0x678542, 0x4b6a37][i % 3]).multiplyScalar(0.6 + u * 0.4 + R() * 0.2), d = () => [p[0] + (R() - 0.5) * 0.15, Math.max(0, p[1] + (R() - 0.5) * 0.17), p[2] + (R() - 0.5) * 0.15]; tri(d(), d(), d(), n, col); } return this.geo(O); }
+   
     if (kind < 2) for (let k = 0; k < 13; k++) { const y = 0.17 + k * 0.063, r = 0.5 * Math.pow(1 - (y - 0.12) / 0.93, 0.8) * (0.86 + R() * 0.2), m = 9; for (let b = 0; b < m; b++) { const a = (b + R() * 0.7) / m * 6.283 + k, c = Math.cos(a), s = Math.sin(a), l = r * (0.8 + R() * 0.3), w = l * 0.32, dy = 0.07 + 0.05 * R(), col = new T.Color([0x2f5637, 0x3f6540][kind]).multiplyScalar(0.75 + R() * 0.6), mid = [c * l * 0.55, y - dy * 0.25, s * l * 0.55], tip = [c * l, y - dy, s * l], n = [c * 0.5, 0.8, s * 0.5]; tri([0, y + 0.035, 0], [mid[0] - s * w, mid[1] - 0.025, mid[2] + c * w], mid, n, col); tri([0, y + 0.035, 0], mid, [mid[0] + s * w, mid[1] - 0.025, mid[2] - c * w], n, col); tri(mid, [mid[0] - s * w, mid[1] - 0.025, mid[2] + c * w], tip, n, col); tri(mid, tip, [mid[0] + s * w, mid[1] - 0.025, mid[2] - c * w], n, col); } }
     else for (let i = 0; i < 230; i++) { const a = R() * 6.283, u = R() * 2 - 1, q = Math.sqrt(1 - u * u), rr = 0.75 + R() * 0.25, n = [Math.cos(a) * q, u, Math.sin(a) * q], p = [n[0] * 0.46 * rr, 0.66 + u * 0.3 * rr, n[2] * 0.46 * rr], col = new T.Color(0x5b7a35).multiplyScalar(0.65 + (u + 1) * 0.25 + R() * 0.25), d = () => [p[0] + (R() - 0.5) * 0.24, p[1] + (R() - 0.5) * 0.14, p[2] + (R() - 0.5) * 0.24]; tri(d(), d(), d(), n, col); tri(d(), d(), d(), n, col); }
     return this.geo(O);
   }
   buildObjs() {
     const T = THREE, W = this.world; for (const m of [this.stat, ...this.dynM.map(d => d.m), ...this.gates.map(d => d.m)]) if (m) { this.sc.remove(m); m.geometry && m.geometry.dispose(); } for (const m of this.trees || []) { this.sc.remove(m); m.dispose(); }
-    this.dynM = []; this.gates = []; this.trees = []; const O = { P: [], C: [], N: [] }, tag = [], TR = [[], [], []];
+    this.dynM = []; this.gates = []; this.trees = []; const O = { P: [], C: [], N: [] }, tag = [], TR = [[], [], [], []];
     for (const ob of W.objs) {
-      const M = new T.Matrix4().makeRotationY(ob.yaw).setPosition(ob.x, ob.y, ob.z); if (ob.type === 'agac') { TR[ob.id % 3].push(ob); continue; }
+      const M = new T.Matrix4().makeRotationY(ob.yaw).setPosition(ob.x, ob.y, ob.z); if (ob.type === 'agac') { TR[ob.id % 3].push(ob); continue; } if (ob.type === 'cali') { TR[3].push(ob); continue; }
       for (const p of ob.parts) if (!p.dyn) this.partGeo(p.polys, p.color, O, M, tag, ob); else { const m = new T.Mesh(this.geo(this.partGeo(p.polys, p.color)), this.mat); m.castShadow = m.receiveShadow = true; m.userData.ob = ob; this.sc.add(m); this.dynM.push({ m, p }); }
       if (ob.type === 'kapi') { const m = new T.Mesh(this.coneGeo(ob), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide })); m.applyMatrix4(M); m.castShadow = true; m.userData.ob = ob; this.sc.add(m); this.gates.push({ m, ob }); }
     }
-    this.tg ||= [0, 1, 2].map(k => this.treeGeo(k)); this.tm ||= hook(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'yaprak', {}, sh => { rep(sh, 'fragmentShader', 'normal_fragment_begin', ONE_N); rep(sh, 'fragmentShader', 'emissivemap_fragment', AMB); });
-    TR.forEach((L, k) => { if (!L.length) return; const m = new T.InstancedMesh(this.tg[k], this.tm, L.length), X = new T.Matrix4(); L.forEach((o, i) => m.setMatrixAt(i, X.makeRotationY(o.yaw).scale(new T.Vector3(o.w, o.h * 1.15, o.w)).setPosition(o.x, o.y - 0.1, o.z))); m.castShadow = true; m.userData.obs = L; m.computeBoundingSphere(); this.sc.add(m); this.trees.push(m); });
+    this.tg ||= [0, 1, 2, 3].map(k => this.treeGeo(k)); this.tm ||= hook(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'yaprak', {}, sh => { rep(sh, 'fragmentShader', 'normal_fragment_begin', ONE_N); rep(sh, 'fragmentShader', 'emissivemap_fragment', AMB); });
+    TR.forEach((L, k) => { if (!L.length) return; const m = new T.InstancedMesh(this.tg[k], this.tm, L.length), X = new T.Matrix4(); L.forEach((o, i) => m.setMatrixAt(i, X.makeRotationY(o.yaw).scale(new T.Vector3(o.w, o.h * 1.15, o.w)).setPosition(o.x, o.y - (k === 3 ? 0.03 : 0.1), o.z))); m.castShadow = true; m.userData.obs = L; m.computeBoundingSphere(); this.sc.add(m); this.trees.push(m); });
     this.tag = tag; this.stat = new T.Mesh(this.geo(O), this.mat); this.stat.castShadow = this.stat.receiveShadow = true; this.sc.add(this.stat);
   }
   // kontrol noktası: yolun iki yanında karşılıklı birer küçük koni

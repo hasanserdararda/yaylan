@@ -11,7 +11,7 @@ const mineHook = t => { const m = G.car, p = t.v ? t.v.p : t.p; return hk >= 0 ?
 
 /* ---------- hedef ---------- */
 function objTarget(o, p) {
-  if (o.type === 'kapi') return null; if (['tahterevalli', 'doner', 'sarsici'].includes(o.type)) return { bad: 'Hareket eden engele bağlanmaz' };
+  if (['kapi', 'cali', 'koni', 'ok', 'bayrak'].includes(o.type)) return null; if (['tahterevalli', 'doner', 'sarsici'].includes(o.type)) return { bad: 'Hareket eden engele bağlanmaz' };
   if (o.type === 'agac') return { p: [o.x, o.y + 0.75, o.z], what: 'Ağaç', tree: true }; return { p, what: PIECES[o.type].name };
 }
 function at(x, y) { // ekrandaki noktanın altında ne var

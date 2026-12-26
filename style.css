@@ -137,3 +137,5 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--p)}#must .ib:
 .mob.editing #pads #mmenu{display:none}.mob.editing #toast{bottom:104px}#ydon{position:fixed;right:calc(var(--r) + 54px);top:var(--t);z-index:3;background:var(--p);color:var(--hot)}.menu #ydon,.duzen #ydon,.mob:has(#peers:not([hidden])) #ydon{display:none}.mob:has(#mtam[hidden]) #ydon{right:var(--r)}
 #ysak{width:min(480px,92vw)}#ysak .row{margin:0 0 10px}#ysak .tek{flex-wrap:nowrap}#ysak input,#ysak textarea{flex:1;width:100%;min-height:46px;padding:8px 12px;border:0;border-radius:10px;background:var(--p2)}#ysak summary{padding:10px 0}#ysak>button{width:100%}
 @media(max-height:350px){#ytep{height:74px}.parca{height:64px}.parca img{height:38px}}
+#ytur{left:calc(var(--l) + 76px);bottom:calc(var(--b) + 92px);display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--p);box-shadow:0 1px 4px #16203326}#ytur[hidden]{display:none}#ytur .cip{min-height:40px;padding:0 16px}#ytur .cip:not(.on){background:none}.mob.editing:has(#ytur:not([hidden])) #toast{bottom:152px}
+@media(max-height:350px){#ytur{bottom:calc(var(--b) + 82px)}}

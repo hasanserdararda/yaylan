@@ -56,18 +56,46 @@ class Terrain {
     this.dirty.push([i0, j0, i1 + 1, j1 + 1]);
   }
   surf(x, z) {
+    if (this.sf) { const m = this.n * 2, c = this.cell / 2; let i = Math.floor((x + this.half) / c), j = Math.floor((z + this.half) / c); i = i < 0 ? 0 : i >= m ? m - 1 : i; j = j < 0 ? 0 : j >= m ? m - 1 : j; return this.sf[i + j * m]; }
     const n = this.n; let i = Math.floor((x + this.half) / this.cell), j = Math.floor((z + this.half) / this.cell);
     i = i < 0 ? 0 : i >= n ? n - 1 : i; j = j < 0 ? 0 : j >= n ? n - 1 : j; return this.s[i + j * n];
   }
+  // zemin cinsini e kat sıklaştırır; kenarlar ekrandaki kıvrımla aynı kalır (view.js updTerrain ile aynı hesap)
+  sik(e) {
+    const n = this.n, m = n * e, o = new Uint8Array(m * m), W = new Float32Array(8), nz = noise2(64), S = this.s, k3 = v => v < 1 ? 1 : v > n - 2 ? n - 2 : v;
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const ci = k3(i / e | 0), cj = k3(j / e | 0), k = ci + cj * n; let s = S[k], q = s; if (S[k - 1] === s && S[k + 1] === s && S[k - n] === s && S[k + n] === s && S[k - n - 1] === s && S[k - n + 1] === s && S[k + n - 1] === s && S[k + n + 1] === s) { o[i + j * m] = s; continue; }
+      const x = (i + 0.5) / e - 0.5, z = (j + 0.5) / e - 0.5, u = Math.max(-0.5, Math.min(0.5, x - ci)), v = Math.max(-0.5, Math.min(0.5, z - cj)); W.fill(0);
+      for (let b = -1; b < 2; b++) { const wb = b ? 0.5 * (0.5 + b * v) ** 2 : 0.75 - v * v; for (let a = -1; a < 2; a++) W[S[k + a + b * n]] += wb * (a ? 0.5 * (0.5 + a * u) ** 2 : 0.75 - u * u); }
+      s = 0; for (let h = 1; h < 8; h++) if (W[h] > W[s]) s = h; q = s ? 0 : 1; for (let h = 0; h < 8; h++) if (h !== s && W[h] > W[q]) q = h;
+      const jit = q === 7 || s === 7 ? 0 : (nz((x * 0.71 + z * 0.37) * this.cell * 1.3, (z * 0.71 - x * 0.37) * this.cell * 1.3) - 0.5) * 0.5; o[i + j * m] = W[q] && W[q] - W[s] + (s < q ? jit : -jit) > 0 ? q : s;
+    }
+    return o;
+  }
+  // iki nokta arasını w yarı genişliğinde boyar; en az bir göze her zaman boyanır
+  serit(ax, az, bx, bz, w, val) {
+    const H = this.half, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+    for (const [S, m] of [[this.s, this.n], [this.sf, this.n * 2]]) { if (!S) continue; const c = 2 * H / m, r = Math.max(w, c * 0.75), f = v => Math.floor((v + H) / c), i0 = Math.max(0, f(Math.min(ax, bx) - r)), i1 = Math.min(m - 1, f(Math.max(ax, bx) + r)), j0 = Math.max(0, f(Math.min(az, bz) - r)), j1 = Math.min(m - 1, f(Math.max(az, bz) + r));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * c - H - ax, z = (j + 0.5) * c - H - az, u = clamp01((x * dx + z * dz) / L); if (Math.hypot(x - dx * u, z - dz * u) < r) S[i + j * m] = val; } }
+    const n = this.n, c = this.cell, g = v => Math.floor((v + H) / c); return [Math.max(0, g(Math.min(ax, bx) - w) - 1), Math.max(0, g(Math.min(az, bz) - w) - 1), Math.min(n, g(Math.max(ax, bx) + w) + 2), Math.min(n, g(Math.max(az, bz) + w) + 2)];
+  }
+  // yarım metrelik ızgaraya geçer: ince fırça ve dar yol için. Biçim korunur, eski arazi geri almak için olduğu gibi kalır
+  incelt() {
+    const a = this, t = new Terrain(a.n * 2, a.cell / 2), M = t.n + 1, H = t.half, f = new Float32Array(M * M);
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) f[i + j * M] = a.height(i * t.cell - H, j * t.cell - H);
+    const s = (i, j) => f[(i < 0 ? 0 : i >= M ? M - 1 : i) + (j < 0 ? 0 : j >= M ? M - 1 : j) * M]; // eğrinin yuvarlatma payını geri ver
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) t.h[i + j * M] = 1.5 * s(i, j) - (s(i - 1, j) + s(i + 1, j) + s(i, j - 1) + s(i, j + 1)) / 8;
+    const sf = t.sf = a.sik(4); for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) t.s[i + j * t.n] = sf[2 * i + 1 + (2 * j + 1) * 2 * t.n];
+    t.rut.set(a.rut); t.trk.set(a.trk); t.dirty = [[0, 0, t.rn, t.rn]]; if (a.loop) t.loop = a.loop; return t;
+  }
   // fırça: mode up/down/flat/smooth/trench/paint. Değişen alanı döndürür
   brush(mode, x, z, r, amt, val) {
-    const n = this.n, c = this.cell, H = this.half, N = n + 1;
+    const n = this.n, c = this.cell, H = this.half, N = n + 1; if (mode === 'paint') return this.serit(x, z, x, z, r, val); r = Math.max(r, c * 0.9);
     const i0 = Math.max(0, Math.floor((x - r + H) / c)), i1 = Math.min(n, Math.ceil((x + r + H) / c));
     const j0 = Math.max(0, Math.floor((z - r + H) / c)), j1 = Math.min(n, Math.ceil((z + r + H) / c));
     const src = mode === 'smooth' ? this.h.slice() : this.h;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dx = i * c - H - x, dz = j * c - H - z, d = Math.hypot(dx, dz) / r;
-      if (mode === 'paint') { if (i < n && j < n && Math.hypot(dx + c / 2, dz + c / 2) < r) this.s[i + j * n] = val; continue; }
       if (d >= 1) continue;
       const w = (1 - d * d) ** 2, k = i + j * N;
       if (mode === 'up') this.h[k] += amt * w;
@@ -80,7 +108,7 @@ class Terrain {
       }
       this.h[k] = Math.max(-30, Math.min(160, this.h[k]));
     }
-    if (mode !== 'paint') this.izSil(x - r, z - r, x + r, z + r);
+    this.izSil(x - r, z - r, x + r, z + r);
     return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
   }
   // dikdörtgendeki tekerlek izlerini siler
@@ -196,7 +224,7 @@ class World {
       for (const f of part.polys) for (const v of f.v) { c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; n++; }
       c = c.map(e => e / (n || 1));
       for (const f of part.polys) for (const v of f.v) r = Math.max(r, Math.hypot(v[0] - c[0], v[1] - c[1], v[2] - c[2]));
-      part.lc = c; part.rad = r;
+      part.lc = c; part.rad = r; if (q.gor) { this.place(part); ob.parts.push(part); continue; }
       if (q.dyn === 'seesaw') { part.om = 0; part.mass = 35 * ob.w * ob.l; part.I = part.mass * ob.l * ob.l / 12; part.max = Math.asin(Math.min(0.9, Math.max(0.02, (ob.h - 0.07) / (ob.l / 2)))); part.ang = -part.max; part.T = 0; }
       if (q.dyn === 'roller') { part.ang = 0; part.om = 0; part.I = 0.5 * 600 * Math.PI * q.r * q.r * ob.w * q.r * q.r; part.T = 0; part.cyl = q; }
       if (q.dyn === 'shaker') { part.amp = q.amp; part.idx = q.idx; part.off = 0; part.vy = 0; }
@@ -249,7 +277,8 @@ class World {
     const t = this.terrain, h = new Int16Array(t.h.length); for (let i = 0; i < h.length; i++) h[i] = Math.round(t.h[i] * 200);
     const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
     let rle = '', c = t.s[0], k = 0; const rl = []; for (const v of t.s) { if (v === c) k++; else { rl.push(c, k); c = v; k = 1; } } rl.push(c, k);
-    return { v: 1, n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
+    const sf = []; if (t.sf) { c = t.sf[0]; k = 0; for (const v of t.sf) { if (v === c) k++; else { sf.push(c, k); c = v; k = 1; } } sf.push(c, k); }
+    return { v: 1, ...(t.sf ? { sf } : {}), n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
   }
   load(d) {
     if (!d || d.v !== 1 || !(d.n >= 10 && d.n <= 800) || !(d.cell > 0) || !Array.isArray(d.objs)) throw new Error('Parkur verisi tanınmadı');
@@ -257,6 +286,7 @@ class World {
     if (u.length % 2) throw new Error('Arazi verisi bozuk'); const h = new Int16Array(u.buffer); if (h.length !== t.h.length || !Array.isArray(d.s) || !d.start) throw new Error('Arazi verisi eksik');
     for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
     let k = 0; for (let i = 0; i < d.s.length; i += 2) { t.s.fill(Math.max(0, Math.min(SURF.length - 1, d.s[i] | 0)), k, k + d.s[i + 1]); k += d.s[i + 1]; }
+    if (Array.isArray(d.sf) && t.cell < 1) { const m = 4 * d.n * d.n, S = new Uint8Array(m); let p = 0; for (let i = 0; i < d.sf.length && p < m; i += 2) { const l = Math.max(0, d.sf[i + 1] | 0); S.fill(Math.max(0, Math.min(SURF.length - 1, d.sf[i] | 0)), p, p + l); p += l; } if (p === m) t.sf = S; }
     this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
     for (const o of d.objs) if (PIECES[o.type]) this.add(o.type, +o.x || 0, +o.z || 0, +o.yaw || 0, { dy: +o.dy || 0, w: +o.w, h: +o.h, l: +o.l, seed: o.seed | 0 });
     this.rebuild();
