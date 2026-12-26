@@ -159,6 +159,7 @@ const PIECES = {
   doner: { name: 'Döner tomruklar', d: [4.4, 0.3, 6], build: (w, h, l) => { const st = 1.5, n = Math.max(1, Math.round(l / st)), o = []; for (let i = 0; i < n; i++) o.push({ p: cylX(h / 2 - 0.05, (i - (n - 1) / 2) * st, h / 2, -w / 2, w / 2, 20), m: 'ahsap', c: i % 2 ? 0xd0a060 : WOOD2, dyn: 'roller', r: h / 2, cy: h / 2 - 0.05, cz: (i - (n - 1) / 2) * st }); return o; } },
   sarsici: { name: 'Süspansiyon sarsıcı', d: [1.6, 0.16, 2.6], build: (w, h, l) => { const o = []; let i = 0; for (const z of [1, -1]) for (const x of [1, -1]) o.push({ p: boxP(x * w / 2, -0.5, z * l / 2, Math.min(1.1, w - 0.1), 1, Math.min(1.7, l - 0.1)), m: 'metal', c: STEEL, dyn: 'shaker', amp: h, idx: i++ }); return o; } },
   blok: { name: 'Beton blok', d: [2, 0.5, 1], build: (w, h, l) => [{ p: boxP(0, h / 2 - 0.25, 0, w, h + 0.5, l), m: 'beton', c: CONC }] },
+  tahta: { name: 'Kalın kalas', d: [0.9, 0.22, 6], build: (w, h, l) => [{ p: boxP(0, h / 2, 0, w, h, l), m: 'ahsap', c: WOOD }] },
   kerb: { name: 'Pist kerbi', d: [0.9, 0.06, 6], build: (w, h, l) => { const n = Math.max(1, Math.round(l / 1.4)), o = []; for (let i = 0; i < n; i++) o.push({ p: boxP(0, h / 2 - 0.1, (i + 0.5) / n * l - l / 2, w, h + 0.2, l / n), m: 'beton', c: i % 2 ? 0xe9e6df : 0xb5281f }); return o; } },
   agac: { name: 'Ağaç', d: [2.4, 5, 2.4], build: (w, h) => [{ p: cylX(0, 0, 0.17, -0.5, h * 0.5, 10).map(([x, y, z, d]) => [-y, x, z, d]), m: 'ahsap', c: 0x6d4a2f }], deco: 'agac' },
   kapi: { name: 'Kontrol kapısı', d: [6, 3, 0.3], build: () => [], deco: 'kapi' },
@@ -249,7 +250,7 @@ class World {
     return { v: 1, n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
   }
   load(d) {
-    if (!d || d.v !== 1 || !(d.n >= 10 && d.n <= 400) || !(d.cell > 0) || !Array.isArray(d.objs)) throw new Error('Parkur verisi tanınmadı');
+    if (!d || d.v !== 1 || !(d.n >= 10 && d.n <= 800) || !(d.cell > 0) || !Array.isArray(d.objs)) throw new Error('Parkur verisi tanınmadı');
     const t = new Terrain(d.n, d.cell), bin = atob(d.h), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i);
     if (u.length % 2) throw new Error('Arazi verisi bozuk'); const h = new Int16Array(u.buffer); if (h.length !== t.h.length || !Array.isArray(d.s) || !d.start) throw new Error('Arazi verisi eksik');
     for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
