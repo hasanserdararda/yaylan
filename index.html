@@ -3,9 +3,11 @@
 <title>Yaylan: süspansiyon parkuru</title>
 <meta name="claude:search" content="Tarayıcıda çalışan 3B offroad süspansiyon simülatörü. Farklı sertlikte araçlarla engel parkurlarında sürülür; yay, amortisör, lastik basıncı, ağırlık merkezi ve onlarca ayar canlı değişir. Parkur editörü, arazi şekillendirme, ağır çekim ve kilitlenebilir kameralar içerir.">
 <meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3a3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yaylan"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=6"></head><body>
+<link rel="stylesheet" href="style.css?v=7"></head><body>
 <canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
 <header id="top">
   <strong>Yaylan</strong>
@@ -33,7 +35,6 @@
   <div id="rope" hidden></div>
 </section>
 <div id="cams"></div>
-<div id="touch"><button data-k="a">◀</button><button data-k="d">▶</button><button data-k="s">Fren</button><button data-k="w">Gaz</button></div>
 <dialog id="help"><h2>Tuşlar</h2><dl id="keys"></dl><button id="hClose">Sürmeye başla</button></dialog>
 <dialog id="net"><h2>Arkadaşla oyna</h2>
   <div id="nOut"><label>Adın<input id="nName" type="text" maxlength="16" autocomplete="off" placeholder="Sürücü"></label>
@@ -46,6 +47,6 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 window.THREE = THREE;
-for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=6`; s.onload = ok; s.onerror = no; document.body.append(s); });
+for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'mobile', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=7`; s.onload = ok; s.onerror = no; document.body.append(s); });
 document.getElementById('load').remove();
 </script></body></html>

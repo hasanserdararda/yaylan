@@ -124,5 +124,11 @@ const CARS = {
   konfor: { name: 'Pamuk salon', note: 'Aşırı yumuşak, sallanan kasa', body: { style: 'jeep', w: 1.72, belly: 0, hood: 0.7, roof: 1.42, fo: 0.65, ro: 0.7, col: 0x7f9fa8, c2: 0x7f9fa8, rim: { n: 14, w: 0.07, col: 0xd5d6d3, bead: false } },
     P: { mass: 1700, comY: 0.42, wb: 2.8, track: 1.55, R: 0.38, W: 0.25, tq: 300 }, f: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 1, psi: 22 }, r: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 0, psi: 22 } },
 };
+// görünüm: gövde rengi, jant biçimi ve jant rengi. Boş alan fabrika görünümüdür
+const PAINT = [['Beyaz', 0xeeece6], ['Gümüş', 0xaeb4b8], ['Füme', 0x43484c], ['Siyah', 0x17181a], ['Bordo', 0x6e1522], ['Kırmızı', 0xb3211c], ['Turuncu', 0xd2611f], ['Sarı', 0xe0a71c], ['Bej', 0xc9b48c], ['Yeşil', 0x2f5a3c], ['Turkuaz', 0x2f8587], ['Mavi', 0x1f5c9e], ['Lacivert', 0x1b2a4a], ['Mor', 0x4d2f7d]];
+const RIMS = { celik: ['Çelik', { disc: 10, hole: 0.1 }], kapak: ['Tam kapak', { disc: 20, hole: 0.045, cap: true }], bes: ['5 kollu', { n: 5, w: 0.3 }], cift: ['Çift kollu', { n: 10, w: 0.13, pair: 0.16 }], sekiz: ['8 kollu', { n: 8, w: 0.15 }], tel: ['Çok kollu', { n: 18, w: 0.055 }], derin: ['Derin jant', { n: 6, w: 0.24, deep: true }] };
+const RCOL = [['Gümüş', 0xc9cbcc], ['Antrasit', 0x43474b], ['Siyah', 0x17181a], ['Beyaz', 0xecebe6], ['Altın', 0xb98a2a], ['Bronz', 0x7c5638], ['Kırmızı', 0xa51f1b]];
+const cleanLook = o => { const c = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null; return { c: c(o?.c), r: typeof o?.r === 'string' && Object.hasOwn(RIMS, o.r) ? o.r : null, rc: c(o?.rc) }; };
+function lookBody(id, look) { const B = CARS[id].body, L = cleanLook(look), K = L.r ? { bead: false, col: 0xc9cbcc, ...RIMS[L.r][1] } : { ...B.rim }; if (L.rc !== null) { K.col = L.rc; K.tint = true; } return { ...B, col: L.c ?? B.col, rim: K }; }
 function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, cutRPM: c.P.rpmMax ?? BASE.rpmMax, f: AX(c.f), r: AX(c.r) }); }
-if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup };
+if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody };
