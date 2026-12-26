@@ -133,7 +133,10 @@ function buildCarShell(v, M) {
   const chromeBumper = (y, z, w, d, m = M.chrome) => { rbox(m, w * 2, 0.115, 0.07, 0, y, z, 0.032, (a, b, c) => [a, b, c - d * 0.075 * max(0, abs(a) / w - 0.8) / 0.2 + d * 0.03 * (1 - (a / w) ** 2)]); for (const s of S) rbox(M.dark, 0.05, 0.15, 0.06, s * w * 0.36, y, z + d * 0.045, 0.02); };
   const exhaust = (x, z) => { (group.userData.exh ||= []).push([x, base + 0.02, z - 0.1]); cyl(M.metal, 0.028, 0.3, x, base + 0.02, z + 0.06); cyl(M.dark, 0.021, 0.302, x, base + 0.02, z + 0.058); };
 
-  if (st !== 'crawler' && st !== 'buggy') {
+  // kendi dosyası olan araçlar (js/oto-*.js) gövdesini bu araçlarla kendisi kurar
+  const oto = globalThis.OTO?.[B.oto];
+  if (oto) oto({ T, v, P, B, M, S, X, base, hood, roof, zf, zr, c0, c1, ax, ar: v.arch, group, cl, mix, sm, raw, add, tri, quad, grid, tube, bend, rbox, ball, cyl, ring, loft, patch, seam, stripe, line, cabin, round, rect, tail, pod, mirror, handle, plate, wiper, flap, exhaust });
+  else if (st !== 'crawler' && st !== 'buggy') {
     const hat = st === 'hatch', tor = B.sed === 3, sg = B.sed === 1 ? 0.81 : tor ? 0.74 : 0.59, jeep = st === 'jeep', cls = !!B.cls, wag = jeep && !cls, pick = st === 'pickup', truck = st === 'truck', mon = truck && base > 0.3, bedOn = pick || truck, ar = v.arch, sill = base + 0.02, h = hood - 0.02;
     const arch = [-ax, ax].map(z => ({ z, r: ar, cy: 0.03, p: cls ? 3 : truck ? 2.5 : 2.15 })), cowl = c1 + (B.sed === 2 ? 0.39 : hat ? 0.26 : 0.2), drop = B.sed ? (B.sed === 1 ? 0.085 : tor ? 0.145 : 0.135) : hat ? 0.075 : cls ? 0.03 : wag ? 0.05 : 0.055;
     const bedY = min(h - 0.12, 0.03 + ar + 0.03), fY = y => cl((y - sill) / (h - sill), 0, 1);
