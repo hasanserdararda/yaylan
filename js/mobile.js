@@ -12,7 +12,7 @@
   const toggleFull = () => { if (full()) (D.exitFullscreen || D.webkitExitFullscreen).call(D); else if (can) goFull(); else start.showModal(); };
 
   /* ---------- kontrol ayarları ---------- */
-  const EK = [['v', 'Arazi vitesi'], ['j', 'Ön kilit'], ['n', 'Orta kilit'], ['b', 'Arka kilit'], ['y', 'Çekiş'], ['o', 'Onar'], ['.', 'Diğer araç'], ['t', 'Ağır çekim'], ['u', 'Halatı sar'], ['i', 'Halatı bırak'], ['g', 'Saydam gövde']];
+  const EK = [['v', 'Arazi vitesi'], ['j', 'Ön kilit'], ['n', 'Orta kilit'], ['b', 'Arka kilit'], ['y', 'Çekiş'], ['o', 'Onar'], ['.', 'Diğer araç'], ['t', 'Ağır çekim'], ['ş', 'A / B'], ['u', 'Halatı sar'], ['i', 'Halatı bırak'], ['g', 'Saydam gövde']];
   const D0 = { tur: 2, mes: 78, teker: 220, egim: 28, olu: 3, egri: 1.4, enc: 100, hiz: 20, don: 20, ters: false, gazT: 0, frenT: 0, pmin: 15, pyol: 75, pegri: 1, pbas: 20, pbir: 20, tut: false, hbT: 0, boy: 100, say: 62, solak: false, titres: false, kam: 1, kamT: false, hbG: true, bar: 'k', ek: '', msay: 0, mboy: 43, kenar: 52, sade: true, yer: {}, surum: 0 };
   const D0E = { say: 72, bar: 'kdbh', mboy: 48 };
   const oku = () => { const o = structuredClone(D0); try { const s = JSON.parse(localStorage.getItem('yaylan.dokunma') || '{}'); for (const k in o) if (typeof s[k] === typeof o[k] && s[k] !== null) o[k] = s[k]; if (s.say && o.surum < 2) { if (o.say === D0E.say) o.say = D0.say; if (o.bar === D0E.bar) o.bar = D0.bar; if (o.mboy === D0E.mboy) o.mboy = D0.mboy; } if (o.surum < 3 && o.say === 30) o.say = D0.say; if (o.surum < 4) { if (o.tur === 0) o.tur = 2; if (o.kenar === 34) o.kenar = D0.kenar; } } catch { } o.surum = 4; return o; }; // eski fabrika değerleri yenisiyle değişir
@@ -21,14 +21,14 @@
   /* ---------- üst çubuk ve menü ---------- */
   const ekBirak = () => ek.querySelectorAll('.on').forEach(e => e.end()), release = () => { ekBirak(); for (const e of [st, gas, brk, hb]) if (e.classList.contains('on')) e.end(); MOB.tw = MOB.ts = 0; if (A.hbT !== 1) MOB.hb = 0; };
   const menu = v => { MOB.menu = v ?? !MOB.menu; W.classList.toggle('menu', MOB.menu); MOB.bos = true; bosYaz(); release(); yerles(); if (MOB.menu) G()?.panel(); };
-  const bosYaz = () => { W.classList.toggle('bos', MOB.bos); bBos.replaceChildren(...['Boşta', 'Viteste'].map((t, i) => mk('span', { textContent: t, className: MOB.bos === !i ? 'on' : '' }))); };
+  MOB.kapat = () => menu(false); const bosYaz = () => { W.classList.toggle('bos', MOB.bos); bBos.replaceChildren(...['Boşta', 'Viteste'].map((t, i) => mk('span', { textContent: t, className: MOB.bos === !i ? 'on' : '' }))); };
   const bBos = mk('button', { id: 'mbos', title: 'Boşta araç yerinde durur, gaz yalnızca motoru çalıştırır', onclick: () => { MOB.bos = !MOB.bos; bosYaz(); release(); G().toast(MOB.bos ? 'Araç duruyor, gaz yalnızca motoru çalıştırır' : 'Ayar yaparken sürebilirsin'); } });
   const bMenu = ib('menu', 'Menü', () => { if (MOB.duzen) return; if (G()?.editing) G().setEdit(false); else menu(true); }); bMenu.id = 'mmenu';
   const sonraki = () => { const e = $('cams').querySelector('.on + button:not([title^="L:"])') || $('cams').firstElementChild; e.click(); G().toast('Kamera: ' + e.textContent); };
   const BAR = [['k', 'Kamera', sonraki, 'kamera'], ['d', 'Düzelt', () => $('bReset').click(), 'duzelt'], ['b', 'Başa dön', () => $('bStart').click(), 'basa'], ['h', 'Halat', () => $('bRope').click(), 'halat']];
   const barB = BAR.map(([k, t, f, q]) => { const e = ib(q, t, () => { if (!MOB.duzen) f(); }); return k === 'b' ? tut(e, () => { if (!MOB.duzen) f(); }) : e; }), bar = mk('nav', { id: 'mbar' }, ...barB);
   const kapa = f => () => { menu(false); f(); }, tFull = kb('tam', 'Tam ekran', toggleFull), hizli = mk('div', { className: 'hizli' }, kb('duzelt', 'Düzelt', kapa(BAR[1][2])), tut(kb('basa', 'Başa dön'), kapa(BAR[2][2])), kb('onar', 'Onar', () => $('bFix').click()), kb('halat', 'Halat', kapa(BAR[3][2]))); if (!app) hizli.append(tFull);
-  const { sheet, kay } = UI.kur({ kapat: () => menu(false), hizli, oyun: ['dok', 'kam', 'ses', 'dunya', 'halat'], alt: [kb('arkadas', 'Arkadaşla oyna', kapa(() => $('bNet').click())), kb('parkur', 'Parkur yap', kapa(() => $('bEdit').click())), kb('yardim', 'Yardım', kapa(() => start.showModal()))] }); W.append(bBos); $('tip').textContent = '';
+  const { sheet, kay } = UI.kur({ kapat: () => menu(false), hizli, oyun: ['gorev', 'dok', 'kam', 'ses', 'dunya', 'halat'], alt: [kb('arkadas', 'Arkadaşla oyna', kapa(() => $('bNet').click())), kb('parkur', 'Parkur yap', kapa(() => $('bEdit').click())), kb('yardim', 'Yardım', kapa(() => start.showModal()))] }); W.append(bBos); $('tip').textContent = '';
   // ayarın adına dokununca açıklaması altında açılır
   kay.addEventListener('click', v => { const e = v.target.closest('.pr>span')?.parentNode; if (e?.dataset.d) e.classList.toggle('ac'); });
   const kose = ib('tam', 'Tam ekran', toggleFull); kose.id = 'mtam'; if (!app) W.append(kose); // sağ üst köşe, tam ekrandayken gizli

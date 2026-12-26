@@ -6,7 +6,7 @@
   const full = () => D.fullscreenElement, tam = () => { if (full()) D.exitFullscreen(); else H.requestFullscreen?.().catch(() => { }); }, tFull = kb('tam', 'Tam ekran', tam); D.addEventListener('fullscreenchange', () => { tFull.childNodes[1].textContent = full() ? 'Küçült' : 'Tam ekran'; });
   const bTele = kb('gosterge', 'Gösterge', () => { const O = G().O; O.tele = !O.tele; G().save(); durum(); }); bTele.title = 'Yayların, teker yüklerinin ve dengenin canlı göstergesi';
   const { sheet, kay } = UI.kur({
-    kapat: () => menu(false), oyun: ['kam', 'ses', 'dunya', 'halat'],
+    kapat: () => menu(false), oyun: ['gorev', 'kam', 'ses', 'dunya', 'halat'],
     hizli: mk('div', { className: 'hizli' }, tus(kb('duzelt', 'Düzelt', tikla('bReset')), 'R'), tus(kb('basa', 'Başa dön', tikla('bStart')), '⌫'), tus(kb('onar', 'Onar', tikla('bFix')), 'O'), tus(kb('halat', 'Halat', kapa(tikla('bRope'))), 'Z'), tus(bTele, 'Ç'), ...(H.requestFullscreen ? [tFull] : [])),
     alt: [kb('arkadas', 'Arkadaşla oyna', tikla('bNet')), kb('parkur', 'Parkur yap', tikla('bEdit')), kb('klavye', 'Tuşlar', tikla('bHelp'))]
   });
@@ -26,7 +26,7 @@
   // yalnızca açık olanlar yazar: kilitler, arazi vitesi, hız sınırı, ağır çekim
   let son = '', kT = 0; function durum() {
     const g = G(), c = g.car, O = g.O, P = c.P, L = [], orta = P.split > 0 && P.split < 1; if (g.paused) L.push('Duraklatıldı'); if (O.spd !== 'gaz') L.push((O.spd === 'sinir' ? 'Sınır ' : 'Sabit ') + O.target + ' km/h'); if (O.gas < 100) L.push('Gaz %' + O.gas); if (P.lowOn) L.push('Arazi vitesi'); if (P.df >= 0.99) L.push('Ön kilit'); if (P.dc >= 0.99 && orta) L.push('Orta kilit'); if (P.dr >= 0.99) L.push('Arka kilit'); if (O.tscale !== 1 && !window.NET?.on) L.push('Zaman ' + O.tscale + '×'); if (g.view.C.lock) L.push('Açı kilitli');
-    const t = L.join('|'); if (t !== son) { son = t; cipler.replaceChildren(...L.map(q => mk('span', { textContent: q }))); }
+    const B = g.abOku(); if (B.A && B.B || B.n === 'B') L.push('Süspansiyon ' + B.n); const t = L.join('|'); if (t !== son) { son = t; cipler.replaceChildren(...L.map(q => mk('span', { textContent: q }))); }
     W.classList.toggle('teleyok', O.tele === false); bTele.classList.toggle('acik', O.tele !== false); hal.classList.toggle('on', $('bRope').className === 'on'); W.classList.toggle('dirgos', O.st !== 'normal');
     const n = performance.now(); if (c.dir([0, 1, 0])[1] < 0.4 && Math.hypot(c.v[0], c.v[2]) < 2) kT ||= n; else kT = 0; const k = !(kT && n - kT > 900) || g.editing; if (kurtar.hidden !== k) kurtar.hidden = k;
   }

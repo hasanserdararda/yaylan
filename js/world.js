@@ -192,17 +192,18 @@ const PIECES = {
   tahta: { name: 'Kalın kalas', d: [0.9, 0.22, 6], build: (w, h, l) => [{ p: boxP(0, h / 2, 0, w, h, l), m: 'ahsap', c: WOOD }] },
   kerb: { name: 'Pist kerbi', d: [0.9, 0.06, 6], build: (w, h, l) => { const n = Math.max(1, Math.round(l / 1.4)), o = []; for (let i = 0; i < n; i++) o.push({ p: boxP(0, h / 2 - 0.1, (i + 0.5) / n * l - l / 2, w, h + 0.2, l / n), m: 'beton', c: i % 2 ? 0xe9e6df : 0xb5281f }); return o; } },
   agac: { name: 'Ağaç', d: [2.4, 5, 2.4], build: (w, h) => [{ p: cylX(0, 0, 0.17, -0.5, h * 0.5, 10).map(([x, y, z, d]) => [-y, x, z, d]), m: 'ahsap', c: 0x6d4a2f }], deco: 'agac' },
+  gol: { name: 'Gölet', d: [9, 0.6, 12], build: () => [], deco: 'gol' },
   kapi: { name: 'Kontrol kapısı', d: [6, 3, 0.3], build: () => [], deco: 'kapi' },
 };
 
 class World {
-  constructor() { this.terrain = new Terrain(); this.objs = []; this.parts = []; this.dyn = []; this.time = 0; this.shake = { mode: 'warp', hz: 1.2 }; this.start = { x: 0, z: 0, yaw: 0 }; this.nextId = 1; }
+  constructor() { this.terrain = new Terrain(); this.objs = []; this.parts = []; this.dyn = []; this.sular = []; this.time = 0; this.shake = { mode: 'warp', hz: 1.2 }; this.start = { x: 0, z: 0, yaw: 0 }; this.nextId = 1; }
   add(type, x, z, yaw = 0, o = {}) {
     const d = PIECES[type].d;
     const ob = { id: this.nextId++, type, x, z, yaw, dy: o.dy || 0, w: o.w || d[0], h: o.h || d[1], l: o.l || d[2], seed: o.seed ?? this.nextId };
     this.objs.push(ob); return ob;
   }
-  remove(ob) { this.objs = this.objs.filter(o => o !== ob); this.rebuild(); }
+  remove(ob) { this.golDoldur(ob); this.objs = this.objs.filter(o => o !== ob); this.rebuild(); }
   rebuild() {
     this.parts = []; this.dyn = [];
     // Bitişik kerblerin ortak kesitini açıortaydan geçir.
@@ -213,7 +214,22 @@ class World {
       if (Math.abs(k) * o.w < Math.min(a.l, o.l) && Math.hypot(...['x', 'z'].map((c, i) => { const f = i ? Math.cos : Math.sin; return a[c] + f(a.yaw) * a.l / 2 - o[c] + f(o.yaw) * o.l / 2; })) < 0.02) { o.flip = a.flip !== !!(Math.max(1, Math.round(a.l / 1.4)) % 2); a.bevel[1] = k; o.bevel[0] = k; }
     }
     for (const ob of this.objs) this.buildObj(ob);
+    this.sular = this.objs.filter(o => o.type === 'gol').map(ob => ({ ob, x: ob.x, z: ob.z, c: Math.cos(ob.yaw), s: Math.sin(ob.yaw), a: ob.w / 2, b: ob.l / 2, r: Math.hypot(ob.w, ob.l) / 2, y: this.golKiyi(ob) - 0.05 + ob.dy }));
   }
+  // su yüzeyinin o noktadaki yüksekliği; su yoksa null. Göl kenarı yuvarlatılmış dikdörtgendir
+  su(x, z) { for (const q of this.sular) { const dx = x - q.x, dz = z - q.z, u = (dx * q.c - dz * q.s) / q.a, v = (dx * q.s + dz * q.c) / q.b; if (u * u * u * u + v * v * v * v < 1) return q.y; } return null; }
+  golKiyi(ob) { let m = 1e9; const c = Math.cos(ob.yaw), s = Math.sin(ob.yaw); for (let i = 0; i < 64; i++) { const a = i / 32 * Math.PI, p = Math.cos(a), q = Math.sin(a), r = (p ** 4 + q ** 4) ** -0.25, u = p * r * ob.w / 2, v = q * r * ob.l / 2; m = Math.min(m, this.terrain.height(ob.x + u * c + v * s, ob.z - u * s + v * c)); } return m; }
+  // yeni konan ya da taşınan gölün yatağını kazar, eski yerini geri doldurur. Değişen araziyi [x0,z0,x1,z1] olarak döndürür
+  golKaz() {
+    let R = null; const kat = (i, j) => { R = R ? [Math.min(R[0], i), Math.min(R[1], j), Math.max(R[2], i), Math.max(R[3], j)] : [i, j, i, j]; };
+    for (const ob of this.objs) if (ob.type === 'gol') {
+      const key = [ob.x, ob.z, ob.yaw, ob.w, ob.l, ob.h].join(); if (ob.gk === key) continue; this.golDoldur(ob, kat); ob.gk = key; const t = this.terrain, N = t.n + 1, y = this.golKiyi(ob), r = Math.hypot(ob.w, ob.l) / 2, f = v => Math.max(0, Math.min(t.n, Math.round((v + t.half) / t.cell))), c = Math.cos(ob.yaw), s = Math.sin(ob.yaw), E = ob.esk = { t, k: [], o: [], d: [] };
+      for (let j = f(ob.z - r); j <= f(ob.z + r); j++) for (let i = f(ob.x - r); i <= f(ob.x + r); i++) { const dx = i * t.cell - t.half - ob.x, dz = j * t.cell - t.half - ob.z, u = (dx * c - dz * s) / (ob.w / 2), v = (dx * s + dz * c) / (ob.l / 2), q = (u ** 4 + v ** 4) ** 0.25; if (q > 0.92) continue; const k = i + j * N, h = y - ob.h * smooth(0.92, 0.35, q); if (h < t.h[k]) { E.k.push(k); E.o.push(t.h[k]); t.h[k] = h; E.d.push(t.h[k]); kat(i, j); } }
+    }
+    return R;
+  }
+  golDoldur(ob, kat) { const E = ob.esk; ob.esk = null; if (!E || E.t !== this.terrain) return; const h = E.t.h, N = E.t.n + 1; E.k.forEach((k, i) => { if (h[k] === E.d[i]) { h[k] = E.o[i]; kat?.(k % N, k / N | 0); } }); }
+  golSabit() { for (const o of this.objs) if (o.type === 'gol') o.gk = [o.x, o.z, o.yaw, o.w, o.l, o.h].join(); } // kayıttan gelen gölün yatağı arazide zaten var
   buildObj(ob) {
     ob.y = this.terrain.height(ob.x, ob.z) + ob.dy; ob.parts = [];
     for (const q of PIECES[ob.type].build(ob.w, ob.h, ob.l, ob.seed)) {
@@ -278,7 +294,7 @@ class World {
     const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
     let rle = '', c = t.s[0], k = 0; const rl = []; for (const v of t.s) { if (v === c) k++; else { rl.push(c, k); c = v; k = 1; } } rl.push(c, k);
     const sf = []; if (t.sf) { c = t.sf[0]; k = 0; for (const v of t.sf) { if (v === c) k++; else { sf.push(c, k); c = v; k = 1; } } sf.push(c, k); }
-    return { v: 1, ...(t.sf ? { sf } : {}), n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
+    return { v: 1, ...(this.kok ? { kok: this.kok } : {}), ...(t.sf ? { sf } : {}), n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
   }
   load(d) {
     if (!d || d.v !== 1 || !(d.n >= 10 && d.n <= 800) || !(d.cell > 0) || !Array.isArray(d.objs)) throw new Error('Parkur verisi tanınmadı');
@@ -287,9 +303,9 @@ class World {
     for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
     let k = 0; for (let i = 0; i < d.s.length; i += 2) { t.s.fill(Math.max(0, Math.min(SURF.length - 1, d.s[i] | 0)), k, k + d.s[i + 1]); k += d.s[i + 1]; }
     if (Array.isArray(d.sf) && t.cell < 1) { const m = 4 * d.n * d.n, S = new Uint8Array(m); let p = 0; for (let i = 0; i < d.sf.length && p < m; i += 2) { const l = Math.max(0, d.sf[i + 1] | 0); S.fill(Math.max(0, Math.min(SURF.length - 1, d.sf[i] | 0)), p, p + l); p += l; } if (p === m) t.sf = S; }
-    this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
+    this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.kok = typeof d.kok === 'string' && Object.hasOwn(COURSES, d.kok) ? d.kok : null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
     for (const o of d.objs) if (PIECES[o.type]) this.add(o.type, +o.x || 0, +o.z || 0, +o.yaw || 0, { dy: +o.dy || 0, w: +o.w, h: +o.h, l: +o.l, seed: o.seed | 0 });
-    this.rebuild();
+    this.golSabit(); this.rebuild();
   }
 }
 
@@ -363,5 +379,5 @@ const COURSES = {
   } },
   bos: { name: 'Boş düzlük (kendin yap)', build(w) { w.terrain = new Terrain(200, 1); w.start = { x: 0, z: -20, yaw: 0 }; const nz = noise2(8); fillTerrain(w.terrain, () => 0, (x, z) => nz(x / 9, z / 9) > 0.5 ? 0 : 1); } },
 };
-function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; w.drift = false; COURSES[id].build(w); w.rebuild(); }
+function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; w.drift = false; w.kok = id; COURSES[id].build(w); w.golSabit(); w.rebuild(); }
 if (typeof module !== 'undefined') module.exports = { SURF, MAT, Terrain, World, PIECES, COURSES, fillTerrain, noise2, smooth, rng, ova, loadCourse, convexPolys };
