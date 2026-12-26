@@ -94,7 +94,7 @@ function step() {
     if (mine.cut) { const c = mine.cut; if (c === 'koptu') window.SES?.hit(1); release(c === 'koptu' ? 'Halat koptu!' : 'Halat çözüldü'); }
   }
   const q = ask || wait; if (q) { const s = 20 - (performance.now() - q.at) / 1000; if (s <= 0) ask ? answer(false) : unask('Yanıt gelmedi, halat takılmadı'); else lab(`${Math.ceil(s)} sn` + (ask ? ' içinde yanıtlamazsan takılmaz' : '')); return; }
-  const r = mine || onMe(); if (!!r !== !!(info && !box.hidden) && !aim) ui(); if (r && bar && tick++ % 5 === 0) { const f = r.Ts / r.brk; bar.style.width = clamp(f * 100, 0, 100) + '%'; bar.style.background = f > 0.7 ? 'var(--bad)' : f > 0.4 ? 'var(--hot)' : 'var(--ok)'; kn.textContent = (r.Ts / 1000).toFixed(1) + ' kN'; lab(`${(r.d ?? 0).toFixed(1)} m` + (r.L > r.d + 0.1 ? `, ${(r.L - r.d).toFixed(1)} m boş` : r.u < 0 && r.Ts > r.win * 0.93 ? ', vinç zorlanıyor' : ', gergin')); }
+  const r = mine || onMe(); if (!!r !== !!(info && !box.hidden) && !aim) ui(); if (r && bar && tick++ % 5 === 0) { const f = r.Ts / r.brk; bar.style.width = clamp(f * 100, 0, 100) + '%'; bar.style.background = f > 0.7 ? 'var(--bad)' : f > 0.4 ? 'var(--uyar)' : 'var(--ok)'; kn.textContent = (r.Ts / 1000).toFixed(1) + ' kN'; lab(`${(r.d ?? 0).toFixed(1)} m` + (r.L > r.d + 0.1 ? `, ${(r.L - r.d).toFixed(1)} m boş` : r.u < 0 && r.Ts > r.win * 0.93 ? ', vinç zorlanıyor' : ', gergin')); }
 }
 // Çekilen araç boşa alınır ve freni bırakılır; başka aracı çeken araç kendini frenler.
 function ctl(v, I) {

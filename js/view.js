@@ -44,7 +44,7 @@ class View {
     const ND = this.nd = 260, dg = new T.BufferGeometry(); this.dA = { p: new Float32Array(ND * 3), c: new Float32Array(ND * 4), s: new Float32Array(ND) }; dg.setAttribute('position', new T.BufferAttribute(this.dA.p, 3)); dg.setAttribute('aC', new T.BufferAttribute(this.dA.c, 4)); dg.setAttribute('aS', new T.BufferAttribute(this.dA.s, 1));
     this.dust = new T.Points(dg, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 800 } }, vertexShader: 'attribute vec4 aC; attribute float aS; uniform float uH; varying vec4 vC; void main(){ vC=aC; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(260.,aS*uH*projectionMatrix[1][1]*.5/-m.z); }', fragmentShader: 'varying vec4 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=vC.a>1.?step(d,.8):vC.a*smoothstep(1.,.1,d); if(a<.01)discard; gl_FragColor=vec4(vC.rgb,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); this.dust.frustumCulled = false; this.dust.renderOrder = 5; this.dp = Array.from({ length: ND }, () => ({ l: 0, p: [0, 0, 0], v: [0, 0, 0] })); this.di = 0; this.sc.add(this.dust);
     this.sel = new T.Box3Helper(new T.Box3(), 0xff8a3c); this.sel.visible = false; this.sc.add(this.sel);
-    this.ring = new T.Mesh(new T.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff8a3c, depthTest: false, transparent: true })); this.ring.visible = false; this.sc.add(this.ring);
+    this.ring = new T.Mesh(new T.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x1d5fd6, depthTest: false, transparent: true })); this.ring.visible = false; this.sc.add(this.ring);
     this.ghost = new T.Group(); this.sc.add(this.ghost); this.ray = new T.Raycaster();
     this.C = { mode: 'takip', yaw: 0, pitch: 0.28, dist: 7, lock: false, zlock: false, fov: 55, soft: 0.35, idle: 9, base: 0, focus: [0, 0, 0], wheel: 1, tilt: 0.5 };
     this.off = [0, 0]; this.setQ('oto'); addEventListener('resize', () => this.resize());
@@ -211,7 +211,7 @@ class View {
     TR.forEach((L, k) => { if (!L.length) return; const m = new T.InstancedMesh(this.tg[k], this.tm, L.length), X = new T.Matrix4(); L.forEach((o, i) => m.setMatrixAt(i, X.makeRotationY(o.yaw).scale(new T.Vector3(o.w, o.h * 1.15, o.w)).setPosition(o.x, o.y - 0.1, o.z))); m.castShadow = true; m.userData.obs = L; m.computeBoundingSphere(); this.sc.add(m); this.trees.push(m); });
     this.tag = tag; this.stat = new T.Mesh(this.geo(O), this.mat); this.stat.castShadow = this.stat.receiveShadow = true; this.sc.add(this.stat);
   }
-  gateColors(next) { this.gates.forEach((g, i) => g.m.material.color.set(i === next ? 0xff8a3c : i < next ? 0x9cc95e : 0x4f8f97)); }
+  gateColors(next) { this.gates.forEach((g, i) => g.m.material.color.set(i === next ? 0x1d5fd6 : i < next ? 0xe9eef4 : 0x8ea2b8)); }
   pick(x, y) {
     this.ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.cam); const o = this.ray.ray.origin, d = this.ray.ray.direction, W = this.world.terrain, f = t => o.y + d.y * t - W.height(o.x + d.x * t, o.z + d.z * t); let a = 0, tt = null;
     for (let t = 0.3; t < 400; t += 0.3 + t * 0.012) { if (f(t) < 0) { let b = t; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; f(m) < 0 ? b = m : a = m; } tt = b; break; } a = t; }
