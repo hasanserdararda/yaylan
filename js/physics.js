@@ -15,7 +15,7 @@ class Vehicle {
   constructor(setup, bodyDef, env) {
     this.env = env; this.body = bodyDef; this.P = setup;
     this.p = [0, 1, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    this.in = { thr: 0, brk: 0, hb: 0, steer: 0 }; this.steer = 0; this.gear = 1; this.we = 90; this.shiftT = 0; this.boost = 0;
+    this.in = { thr: 0, brk: 0, hb: 0, steer: 0 }; this.steer = 0; this.gear = 1; this.limPhase = -1; this.beats = 0; this.we = 90; this.shiftT = 0; this.boost = 0;
     this.wh = [0, 1, 2, 3].map(i => ({ i, front: i < 2, side: i % 2 ? -1 : 1, s: 0, vs: 0, om: 0, ang: 0, dx: 0, dy: 0, sink: 0, N: 0, Fs: 0, Fd: 0, defl: 0, slip: 0, slipA: 0, on: false, mu: 0, surf: 0, bot: 0, prev: new Float32Array(NR * NS), tT: 20, bT: 20, dT: 20, kp: 1, sc: 0, F: [0, 0, 0], c: [0, 0, 0], hub: [0, 0, 0], a: [1, 0, 0], T: 0 }));
     this.near = []; this.hits = 0; this.t = 0; this.acc = [0, 0, 0]; this.gf = [0, 0, 0]; this.refresh();
   }
@@ -62,7 +62,7 @@ class Vehicle {
     this.q = mul(mul([0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], [Math.sin(-pit / 2), 0, 0, Math.cos(pit / 2)]), [0, 0, Math.sin(rol / 2), Math.cos(rol / 2)]); this.mat();
     const m = (H[0] + H[1] + H[2] + H[3]) / 4; let e = 0; H.forEach((h, i) => e = Math.max(e, h - m - (i < 2 ? 1 : -1) * Math.tan(pit) * P.wb / 2 - (i % 2 ? -1 : 1) * Math.tan(rol) * P.track / 2));
     this.p = [0, 0, 0]; const u = this.up(), d = P.R + Math.max(P.f.lift, P.r.lift) / 1000 + 0.02, r = this.pt([0, 0, 0]); this.p = [x + u[0] * d - r[0], m + e + u[1] * d - r[1], z + u[2] * d - r[2]];
-    this.lifts = this.ax.map(a => a.lift); for (const w of this.wh) { w.s = -(w.front ? P.f : P.r).lift / 1000; w.vs = w.om = w.dx = w.dy = w.sink = w.N = w.sc = 0; w.kp = 1; w.tT = w.bT = w.dT = 20; w.prev.fill(0); } this.we = 90; this.boost = 0; this.gear = 1; this.hold = 0;
+    this.lifts = this.ax.map(a => a.lift); for (const w of this.wh) { w.s = -(w.front ? P.f : P.r).lift / 1000; w.vs = w.om = w.dx = w.dy = w.sink = w.N = w.sc = 0; w.kp = 1; w.tT = w.bT = w.dT = 20; w.prev.fill(0); } this.limPhase = -1; this.beats = 0; this.we = 90; this.boost = 0; this.gear = 1; this.hold = 0;
   }
   carve() { // kare başına bir kez: tekerlerin geçtiği yeri zemine işle
     const T = this.env.world.terrain, P = this.P;
@@ -211,7 +211,15 @@ class Vehicle {
   drive(dt) { // motor, tork konvertörü, vites, diferansiyeller, frenler: ardışık itki çözümü
     const P = this.P, I = this.in, wh = this.wh, GEARS = [P.g1, P.g2, P.g3, P.g4, P.g5], ratio = (this.free ? 0 : this.gear > 0 ? GEARS[this.gear - 1] : this.gear < 0 ? -P.gr : 0) * P.final * (P.lowOn ? P.low : 1), Ie = 0.12 + P.tq * 0.0006;
     const rpm = this.we * 9.549, x = rpm / P.rpmMax, idle = 850; this.rpm = rpm; this.shiftT = Math.max(0, this.shiftT - dt);
-    let thr = this.shiftT > 0 ? 0 : I.thr; const curve = clamp(0.62 + 1.55 * x - 1.45 * x * x, 0, 1.05) * (x > 1 ? clamp(1 - (x - 1) * 25, 0, 1) : 1);
+    let thr = this.shiftT > 0 ? 0 : I.thr; const limit = P.lim === false ? P.rpmMax : Math.min(P.rpmMax, P.cutRPM ?? P.rpmMax), hard = P.hard ?? 0, over = rpm / limit - 1;
+    let curve = clamp(0.62 + 1.55 * x - 1.45 * x * x, 0, 1.05);
+    if (P.lim !== false) {
+      if (!thr || over < -0.045) this.limPhase = -1;
+      else if (this.limPhase < 0) { if (over >= 0) { this.limPhase = 0; this.beats++; } }
+      else if ((this.limPhase += dt * (P.beat ?? 12)) >= 1) { this.limPhase -= 1; this.beats++; }
+      if (this.limPhase >= 0 && this.limPhase < 0.38) thr *= 1 - hard;
+      curve *= clamp(1 - over * (limit < P.rpmMax ? 120 : 25), 0, 1);
+    } else this.limPhase = -1;
     this.boost += (thr * clamp((rpm - 1200) / 1400, 0, 1) - this.boost) * Math.min(1, dt / (thr > this.boost ? 0.55 : 0.2)); let Te = thr * P.tq * curve * (1 - 0.5 * P.turbo * (1 - this.boost)) - P.tq * P.ebrake * (0.25 + 0.75 * x) * (1 - thr) * clamp((rpm - idle) / 400, 0, 1); if (rpm < idle) Te += (idle - rpm) * 0.5;
     const we0 = this.we; this.we = Math.max(20, this.we + Te / Ie * dt); this.load = thr;
     const sh = [P.split / 2, P.split / 2, (1 - P.split) / 2, (1 - P.split) / 2], Iw = wh.map(w => this.ax[w.front ? 0 : 1].Iw);
@@ -241,7 +249,7 @@ class Vehicle {
     // otomatik vites
     if (P.autoG && this.gear > 0 && this.shiftT <= 0) {
       const v = Math.abs(sh.reduce((s, c, i) => s + c * wh[i].om, 0)), rAt = g => v * GEARS[g - 1] * P.final * (P.lowOn ? P.low : 1) * 9.549, slipk = wh.some(w => Math.abs(w.slip) > 3);
-      const upR = P.rpmMax * (0.45 + 0.45 * I.thr), dn = P.rpmMax * (0.22 + 0.25 * I.thr); this.hold = (this.hold || 0) - dt;
+      const upR = limit * (0.45 + 0.45 * I.thr), dn = limit * (0.22 + 0.25 * I.thr); this.hold = (this.hold || 0) - dt;
       if (this.hold <= 0) { if (this.gear < 5 && rAt(this.gear) > upR && !slipk) { this.gear++; this.shiftT = 0.18; this.hold = 0.7; } else if (this.gear > 1 && rAt(this.gear) < dn && rAt(this.gear - 1) < upR * 0.92) { this.gear--; this.shiftT = 0.12; this.hold = 0.5; } }
     }
   }

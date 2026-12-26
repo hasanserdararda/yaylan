@@ -49,9 +49,13 @@ const PARAMS = {
     ['tdamp', 'Lastik sönümü', 0, 0.3, 0.01, '', 'Lastiğin kendi iç sönümü.'],
   ] },
   motor: { name: 'Motor ve aktarma', items: [
-    ['tq', 'Motor torku', 40, 1500, 10, 'Nm', ''],
-    ['rpmMax', 'Azami devir', 2500, 11000, 100, 'd/d', ''],
-    ['turbo', 'Turbo', 0, 1, 0.05, '', 'Torkun ne kadarı turbodan gelsin. Arttıkça gaza basınca güç gecikerek gelir.'],
+    ['tq', 'Motor torku', 40, 1500, 5, 'Nm', 'Arttıkça motor sesi de kalınlaşır.'],
+    ['rpmMax', 'Azami devir', 2500, 11000, 100, 'd/d', 'Tork eğrisinin üst devri.'],
+    ['lim', 'Devir kesici', 'sw', null, 'Kapalıyken motor azami devri aşabilir.'],
+    ['cutRPM', 'Kesme devri', 2000, 11000, 100, 'd/d', 'En fazla azami devir kadar.'],
+    ['hard', 'Sertlik', 0, 1, 0.05, '', '0 torku kısar, 1 yakıtı keser.'],
+    ['beat', 'Kesme hızı', 5, 30, 1, 'Hz', 'Saniyedeki vuruş.'],
+    ['turbo', 'Turbo', 0, 1, 0.05, '', 'Torkun ne kadarı turbodan gelsin. Arttıkça gaza basınca güç gecikerek gelir, turbo ıslığı da duyulur.'],
     ['lay', 'Motor yerleşimi', 'sel', ['Boyuna', 'Enine'], 'Boyuna motor gaz verince gövdeyi yana yatırır. Enine motor burnu kaldırır.'],
     ['ebrake', 'Motor freni', 0, 1, 0.02, '×', 'Gaz bırakınca motorun yavaşlatması.'],
     ['final', 'Son dişli oranı', 2, 9, 0.05, '', 'Büyüdükçe çekiş artar, azami hız düşer.'],
@@ -87,7 +91,7 @@ const AX = (o) => Object.assign({ type: 1, k: 35, prog: 0.3, cb: 2200, cr: 3800,
 const BASE = {
   autoH: true, mass: 1500, cargo: 0, cargoZ: -1, cargoY: 0.7, comY: 0.34, comZ: 0.08, comX: 0, wb: 2.55, track: 1.58, inertia: 1, drag: 0.9, down: 0,
   R: 0.42, W: 0.28, rim: 0.52, mu: 1, mUns: 42, lat: 1, tdamp: 0.08, tread: 0.6, lsens: 0.1,
-  tq: 340, rpmMax: 5200, turbo: 0, lay: 0, ebrake: 0.25, final: 4.1, g1: 3.6, g2: 2.2, g3: 1.45, g4: 1.05, g5: 0.78, gr: 3.8, low: 2.7, lowOn: false, autoG: true, split: 0.5, dc: 1, df: 0, dr: 0.3,
+  tq: 340, rpmMax: 5200, lim: true, hard: 0, beat: 12, turbo: 0, lay: 0, ebrake: 0.25, final: 4.1, g1: 3.6, g2: 2.2, g3: 1.45, g4: 1.05, g5: 0.78, gr: 3.8, low: 2.7, lowOn: false, autoG: true, split: 0.5, dc: 1, df: 0, dr: 0.3,
   steerMax: 34, steerR: 0, acker: 0.7, caster: 5, scrub: 0.03, compl: 0.25, steerV: 90, steerSp: 0.55, brake: 2400, bias: 0.6, abs: true,
 };
 // body: ölçüler teker merkezi hizasına göre (m)
@@ -105,10 +109,10 @@ const CARS = {
   kutu: { name: 'Köşeli hatchback', note: 'Küçük, hafif, önden çekişli', body: { style: 'hatch', w: 1.57, belly: -0.09, hood: 0.56, roof: 1.08, fo: 0.6, ro: 0.5, col: 0xb5402c, c2: 0xd9d5c8, rim: { n: 10, w: 0.12, col: 0xc9cbca, bead: false } },
     P: { mass: 820, comY: 0.24, comZ: 0.28, wb: 2.4, track: 1.38, R: 0.31, W: 0.19, rim: 0.6, mUns: 18, tread: 0.2, tq: 145, rpmMax: 6500, lay: 1, final: 3.9, g1: 3.45, g2: 1.95, g3: 1.3, g4: 0.97, g5: 0.8, gr: 3.2, split: 1, dc: 0, dr: 0, steerMax: 36, steerSp: 0.6, caster: 3, scrub: 0.01, brake: 1100, bias: 0.7, drag: 0.5 },
     f: { type: 0, k: 21, cb: 1300, cr: 2300, bump: 110, droop: 95, arb: 6, rc: 0.08, anti: 0.1, psi: 28 }, r: { type: 0, k: 18, cb: 1000, cr: 1900, bump: 125, droop: 110, arb: 7, rc: 0.1, psi: 27 } },
-  tofas: { name: 'Tofaş tarzı sedan', note: 'Arkadan itişli, arka sabit akslı', body: { style: 'hatch', sed: 1, w: 1.63, belly: -0.08, hood: 0.58, roof: 1.12, fo: 0.76, ro: 0.95, col: 0xe9e6dc, c2: 0x2a2c2e, rim: { n: 8, w: 0.14, col: 0xb9bcbc, bead: false } },
+  tofas: { name: 'Tofaş tarzı sedan', note: 'Arkadan itişli, arka sabit akslı', body: { style: 'hatch', sed: 1, w: 1.63, belly: -0.09, hood: 0.6, roof: 1.12, fo: 0.76, ro: 0.95, col: 0xeeece6, c2: 0x2a2c2e, rim: { disc: 12, hole: 0.07, col: 0xb4b8b9, bead: false } },
     P: { mass: 990, comY: 0.27, comZ: 0.04, wb: 2.49, track: 1.36, R: 0.31, W: 0.19, rim: 0.58, mUns: 22, tread: 0.2, tq: 135, rpmMax: 6000, lay: 0, final: 4.3, g1: 3.75, g2: 2.15, g3: 1.36, g4: 1, g5: 0.83, gr: 3.5, split: 0, dc: 0, dr: 0.35, steerMax: 38, steerSp: 0.6, caster: 4, brake: 1200, bias: 0.68, drag: 0.6 },
     f: { type: 0, k: 22, cb: 1300, cr: 2300, bump: 110, droop: 95, arb: 7, rc: 0.08, anti: 0.1, psi: 28 }, r: { type: 1, k: 21, cb: 1200, cr: 2200, bump: 130, droop: 115, arb: 2, inset: 0.7, rc: 0.25, psi: 28 } },
-  broadway: { name: 'Broadway tarzı sedan', note: 'Önden çekişli, yumuşak aile sedanı', body: { style: 'hatch', sed: 2, w: 1.62, belly: -0.09, hood: 0.55, roof: 1.09, fo: 0.76, ro: 0.83, col: 0x7d1f2b, c2: 0x8d9092, rim: { disc: 10, hole: 0.09, col: 0xc4c7c8, bead: false } },
+  broadway: { name: 'Broadway tarzı sedan', note: 'Önden çekişli, yumuşak aile sedanı', body: { style: 'hatch', sed: 2, w: 1.62, belly: -0.09, hood: 0.55, roof: 1.09, fo: 0.74, ro: 0.86, col: 0x9a1c24, c2: 0x85898b, rim: { disc: 9, hole: 0.1, col: 0xc4c7c8, bead: false } },
     P: { mass: 860, comY: 0.25, comZ: 0.26, wb: 2.48, track: 1.38, R: 0.3, W: 0.18, rim: 0.59, mUns: 18, tread: 0.2, tq: 120, rpmMax: 6000, lay: 1, final: 4.05, g1: 3.6, g2: 2.1, g3: 1.38, g4: 1.03, g5: 0.82, gr: 3.5, split: 1, dc: 0, dr: 0, steerMax: 36, steerSp: 0.6, caster: 3, scrub: 0.01, brake: 1100, bias: 0.7, drag: 0.5 },
     f: { type: 0, k: 18, cb: 1050, cr: 1900, bump: 125, droop: 105, arb: 5, rc: 0.08, anti: 0.1, psi: 28 }, r: { type: 0, k: 16, cb: 850, cr: 1600, bump: 140, droop: 120, arb: 5, rc: 0.1, psi: 27 } },
   buggy: { name: 'Kum arabası', note: 'Hafif, arkadan itiş', body: { style: 'buggy', w: 1.05, belly: 0.02, hood: 0.4, roof: 1.18, fo: 0.35, ro: 0.4, col: 0xe3a51c, c2: 0xece8dc, rim: { disc: 5, hole: 0.17, col: 0xd8d6cc, bead: false } },
@@ -120,5 +124,5 @@ const CARS = {
   konfor: { name: 'Pamuk salon', note: 'Aşırı yumuşak, sallanan kasa', body: { style: 'jeep', w: 1.72, belly: 0, hood: 0.7, roof: 1.42, fo: 0.65, ro: 0.7, col: 0x7f9fa8, c2: 0x7f9fa8, rim: { n: 14, w: 0.07, col: 0xd5d6d3, bead: false } },
     P: { mass: 1700, comY: 0.42, wb: 2.8, track: 1.55, R: 0.38, W: 0.25, tq: 300 }, f: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 1, psi: 22 }, r: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 0, psi: 22 } },
 };
-function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, f: AX(c.f), r: AX(c.r) }); }
+function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, cutRPM: c.P.rpmMax ?? BASE.rpmMax, f: AX(c.f), r: AX(c.r) }); }
 if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup };

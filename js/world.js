@@ -159,6 +159,7 @@ const PIECES = {
   doner: { name: 'Döner tomruklar', d: [4.4, 0.3, 6], build: (w, h, l) => { const st = 1.5, n = Math.max(1, Math.round(l / st)), o = []; for (let i = 0; i < n; i++) o.push({ p: cylX(h / 2 - 0.05, (i - (n - 1) / 2) * st, h / 2, -w / 2, w / 2, 20), m: 'ahsap', c: i % 2 ? 0xd0a060 : WOOD2, dyn: 'roller', r: h / 2, cy: h / 2 - 0.05, cz: (i - (n - 1) / 2) * st }); return o; } },
   sarsici: { name: 'Süspansiyon sarsıcı', d: [1.6, 0.16, 2.6], build: (w, h, l) => { const o = []; let i = 0; for (const z of [1, -1]) for (const x of [1, -1]) o.push({ p: boxP(x * w / 2, -0.5, z * l / 2, Math.min(1.1, w - 0.1), 1, Math.min(1.7, l - 0.1)), m: 'metal', c: STEEL, dyn: 'shaker', amp: h, idx: i++ }); return o; } },
   blok: { name: 'Beton blok', d: [2, 0.5, 1], build: (w, h, l) => [{ p: boxP(0, h / 2 - 0.25, 0, w, h + 0.5, l), m: 'beton', c: CONC }] },
+  kerb: { name: 'Pist kerbi', d: [0.9, 0.06, 6], build: (w, h, l) => { const n = Math.max(1, Math.round(l / 1.4)), o = []; for (let i = 0; i < n; i++) o.push({ p: boxP(0, h / 2 - 0.1, (i + 0.5) / n * l - l / 2, w, h + 0.2, l / n), m: 'beton', c: i % 2 ? 0xe9e6df : 0xb5281f }); return o; } },
   agac: { name: 'Ağaç', d: [2.4, 5, 2.4], build: (w, h) => [{ p: cylX(0, 0, 0.17, -0.5, h * 0.5, 10).map(([x, y, z, d]) => [-y, x, z, d]), m: 'ahsap', c: 0x6d4a2f }], deco: 'agac' },
   kapi: { name: 'Kontrol kapısı', d: [6, 3, 0.3], build: () => [], deco: 'kapi' },
 };
@@ -173,11 +174,19 @@ class World {
   remove(ob) { this.objs = this.objs.filter(o => o !== ob); this.rebuild(); }
   rebuild() {
     this.parts = []; this.dyn = [];
+    // Bitişik kerblerin ortak kesitini açıortaydan geçir.
+    let prev;
+    for (const o of this.objs) if (o.type === 'kerb') {
+      o.bevel = [0, 0]; o.flip = false; const a = prev; prev = o; if (!a) continue;
+      const k = Math.tan((o.yaw - a.yaw) / 2);
+      if (Math.abs(k) * o.w < Math.min(a.l, o.l) && Math.hypot(...['x', 'z'].map((c, i) => { const f = i ? Math.cos : Math.sin; return a[c] + f(a.yaw) * a.l / 2 - o[c] + f(o.yaw) * o.l / 2; })) < 0.02) { o.flip = a.flip !== !!(Math.max(1, Math.round(a.l / 1.4)) % 2); a.bevel[1] = k; o.bevel[0] = k; }
+    }
     for (const ob of this.objs) this.buildObj(ob);
   }
   buildObj(ob) {
     ob.y = this.terrain.height(ob.x, ob.z) + ob.dy; ob.parts = [];
     for (const q of PIECES[ob.type].build(ob.w, ob.h, ob.l, ob.seed)) {
+      if (ob.bevel) { if (ob.flip) q.c = q.c === 0xb5281f ? 0xe9e6df : 0xb5281f; const p = q.p; if (Math.abs(p[4][3] - ob.l / 2) < 1e-6) p[4] = nrm(ob.bevel[1], 0, 1, ob.l / 2); if (Math.abs(p[5][3] - ob.l / 2) < 1e-6) p[5] = nrm(ob.bevel[0], 0, -1, ob.l / 2); }
       const part = { ob, mat: MAT[q.m], color: q.c, local: q.p, dyn: q.dyn || null };
       part.polys = convexPolys(q.p);
       let r = 0, c = [0, 0, 0], n = 0;
@@ -245,7 +254,7 @@ class World {
     if (u.length % 2) throw new Error('Arazi verisi bozuk'); const h = new Int16Array(u.buffer); if (h.length !== t.h.length || !Array.isArray(d.s) || !d.start) throw new Error('Arazi verisi eksik');
     for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
     let k = 0; for (let i = 0; i < d.s.length; i += 2) { t.s.fill(Math.max(0, Math.min(SURF.length - 1, d.s[i] | 0)), k, k + d.s[i + 1]); k += d.s[i + 1]; }
-    this.terrain = t; this.path = null; this.stuck = null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
+    this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
     for (const o of d.objs) if (PIECES[o.type]) this.add(o.type, +o.x || 0, +o.z || 0, +o.yaw || 0, { dy: +o.dy || 0, w: +o.w, h: +o.h, l: +o.l, seed: o.seed | 0 });
     this.rebuild();
   }
@@ -296,10 +305,30 @@ const COURSES = {
   } },
   kum: { name: 'Kumullar', build(w) {
     const nz = noise2(33); w.terrain = new Terrain(200, 1); w.start = { x: 0, z: -85, yaw: 0 };
-    fillTerrain(w.terrain, (x, z) => { const a = z / 15 + nz(x / 30, z / 30) * 5, u = a - Math.floor(a), d = u < 0.68 ? u / 0.68 : (1 - u) / 0.32; const e = smooth(-88, -66, z); return e * (d * d * (3 - 2 * d) * (2.6 + 3 * nz(x / 40 + 7, z / 40)) + nz(x / 45, z / 45) * 9 - 3); }, (x, z) => nz(x / 12, z / 12) > 0.78 ? 0 : 2);
+    fillTerrain(w.terrain, (x, z) => { const u = x + z * 0.24, v = z - x * 0.24, a = (v + 5 * Math.sin(u / 16 + v / 33) + 7 * nz(u / 26, v / 40)) / 21, f = a - Math.floor(a), d = f < 0.69 ? f / 0.69 : (1 - f) / 0.31;
+      return smooth(-88, -64, z) * (smooth(0, 1, d) * (2.5 + 2.7 * nz(u / 38 + 7, v / 32)) + nz(u / 53, v / 48) * 7 - 3); }, (x, z) => nz((x + z * 0.4) / 14, (z - x * 0.4) / 9) > 0.79 ? 0 : 2);
     w.add('kapi', 0, -70); w.add('kapi', 25, 0); w.add('kapi', -20, 60, 2.6); for (const [x, z, h] of [[-30, -30, 1.4], [40, 40, 2], [-50, 20, 1.6], [15, 75, 1]]) w.add('kaya', x, z, 0, { w: h * 2, h });
+  } },
+  drift: { name: 'Drift pisti', build(w) { // geniş asfalt: keskin dönüşler, S'ler, ortada daire çizme alanı
+    const nz = noise2(12); w.terrain = new Terrain(200, 1); w.drift = true;
+    const P = [[-70, -70], [-20, -76], [35, -70], [74, -52], [70, -18], [36, -8], [28, 14], [58, 34], [66, 64], [34, 78], [4, 60], [-6, 28], [-30, 14], [-48, 34], [-65, 68], [-85, 49], [-80, 0], [-86, -44]], K = P.length, path = [];
+    for (let i = 0; i < K; i++) for (let s = 0; s < 14; s++) { const t = s / 14, q = k => P[(i + k + K) % K], f = c => 0.5 * (2 * q(0)[c] + (q(1)[c] - q(-1)[c]) * t + (2 * q(-1)[c] - 5 * q(0)[c] + 4 * q(1)[c] - q(2)[c]) * t * t + (3 * q(0)[c] - q(-1)[c] - 3 * q(1)[c] + q(2)[c]) * t * t * t); path.push([f(0), f(1)]); }
+    // İç kenarın keskin virajda kendi üstüne dönmesini önle.
+    for (let pass = 0; pass < 10; pass++) { const q = path.slice(), n = q.length; for (let i = 0; i < n; i++) path[i] = q[i].map((x, j) => (q[(i + n - 2) % n][j] + 2 * x + q[(i + 2) % n][j]) / 4); }
+    const n = path.length, W = 6, road = w.terrain.road = new Float32Array(40000); w.terrain.loop = path;
+    const join = (a, b, r) => Math.min(a, b) - Math.max(0, r - Math.abs(a - b)) ** 2 / (4 * r);
+    const near = (x, z) => { let b = 1e9; for (let i = 0; i < n; i++) { const A = path[i], B = path[(i + 1) % n], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz))); b = Math.min(b, (x - A[0] - dx * t) ** 2 + (z - A[1] - dz * t) ** 2); }
+      const spur = Math.hypot(x + 12, Math.max(0, -75 - z, z + 36)) + W - 5, pad = Math.hypot(x + 12, z + 36) - 17 + W;
+      return join(Math.sqrt(b), join(pad, spur, 7), 8); };
+    fillTerrain(w.terrain, (x, z) => smooth(9, 26, near(x, z)) * (0.3 + nz(x / 24, z / 24) * 4), (x, z) => { const d = near(x, z); road[x + 99.5 + (z + 99.5) * 200] = d; return d < W ? 7 : d < W + 1.6 ? 0 : 1; });
+    const at = i => { const a = path[(i + n - 1) % n], b = path[(i + n + 1) % n]; return [...path[(i + n) % n], Math.atan2(b[0] - a[0], b[1] - a[1])]; };
+    const edge = (i, s) => { const [x, z, y] = at(i); return [x + Math.cos(y) * s * 5.55, z - Math.sin(y) * s * 5.55]; };
+    for (let i = 0; i < n; i++) { const turn = at(i + 3)[2] - at(i - 3)[2], t = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(t) < 0.42) continue;
+      const s = Math.sign(t), [x, z] = edge(i, s), [u, v] = edge(i + 1, s); w.add('kerb', (x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z), { l: Math.hypot(u - x, v - z) }); }
+    const s = at(9); w.start = { x: s[0], z: s[1], yaw: s[2] }; for (const i of [18, 56, 92, 130, 172, 215, 250, 8]) { const g = at(i); w.add('kapi', g[0], g[1], g[2], { w: 13 }); }
+    scatterTrees(w, 90, 5, (x, z) => near(x, z) > 15);
   } },
   bos: { name: 'Boş düzlük (kendin yap)', build(w) { w.terrain = new Terrain(200, 1); w.start = { x: 0, z: -20, yaw: 0 }; const nz = noise2(8); fillTerrain(w.terrain, () => 0, (x, z) => nz(x / 9, z / 9) > 0.5 ? 0 : 1); } },
 };
-function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; COURSES[id].build(w); w.rebuild(); }
+function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; w.drift = false; COURSES[id].build(w); w.rebuild(); }
 if (typeof module !== 'undefined') module.exports = { SURF, MAT, Terrain, World, PIECES, COURSES, fillTerrain, noise2, smooth, rng, ova, loadCourse, convexPolys };

@@ -4,9 +4,9 @@
 'use strict';
 {
 const G = window.oyun, { $, el, store, toast, O, world, sim, view } = G;
-const VER = 3, MAX = 4, LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PRE = 'yaylan-oda-', ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const VER = 6, MAX = 4, LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PRE = 'yaylan-oda-', ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const WK = ['g', 'grip', 'wet', 'wind', 'windD', 'therm', 'bump', 'dmg'], COL = ['#ff8a3c', '#4fb8ff', '#a8d86a', '#f06bb5'];
-const NF = 47, RATE = 1 / 30, DELAY = 0.1; // NF: durum paketindeki sayı adedi, DELAY: uzak araç bu kadar geriden çizilir
+const NF = 49, RATE = 1 / 30, DELAY = 0.1; // NF: durum paketindeki sayı adedi, DELAY: uzak araç bu kadar geriden çizilir
 const now = () => performance.now() / 1000, num = (x, a, b, d) => typeof x === 'number' && isFinite(x) ? clamp(x, a, b) : d;
 const T0 = now(), nameOf = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 16) || 'Sürücü';
 
@@ -21,19 +21,19 @@ const NET = window.NET = { on: false, guest: false, slot: 0, wait: false, own: n
 const LIM = {}; for (const s of Object.values(PARAMS)) for (const i of s.items || []) LIM[i[0]] = i; const LAX = Object.fromEntries(AXLE_PARAMS.map(i => [i[0], i]));
 function clean(id, S) {
   const f = makeSetup(id), fix = (o, s, L) => { for (const k in o) { const a = o[k], b = s?.[k], l = L[k]; if (typeof b !== typeof a || k === 'car') continue; if (typeof a === 'boolean') o[k] = b; else if (typeof a === 'number' && isFinite(b)) o[k] = l && typeof l[2] === 'number' ? clamp(b, l[2], l[3]) : l && l[2] === 'sel' ? clamp(Math.round(b), 0, l[3].length - 1) : clamp(b, -1e5, 1e5); } };
-  fix(f, S, LIM); fix(f.f, S?.f, LAX); fix(f.r, S?.r, LAX); return f;
+  fix(f, S, LIM); if (!Number.isFinite(S?.cutRPM)) f.cutRPM = f.rpmMax; fix(f.f, S?.f, LAX); fix(f.r, S?.r, LAX); return f;
 }
 
 /* ---------- uzak araçlar ---------- */
 function setPeer(id, m) {
   let p = P.get(id); if (!p) P.set(id, p = { id, buf: [], off: null, prog: { i: 0, t: 0, done: false }, tag: el('div', { className: 'tag' }) }), $('tags').append(p.tag), p.tag.style.setProperty('--c', COL[id]);
-  if (m.name !== undefined) p.name = nameOf(m.name); if (m.car !== undefined && Object.hasOwn(CARS, m.car)) { const old = p.v; if (old) { view.removeCar(old); sim.ghosts = sim.ghosts.filter(g => g !== old); } const v = new Vehicle(clean(m.car, m.P), CARS[m.car].body, sim); v.ghost = true; v.id = m.car; v.ses = SES.clean(m.S, m.car); if (old) HALAT.swap(old, v); v.dv = [0, 0, 0]; if (old && p.car === m.car) v.dents = old.dents; view.buildCar(v); v.p = [0, -500, 0]; sim.ghosts.push(v); p.lead = DELAY; p.v = v; p.car = m.car; p.fresh = true; }
+  if (m.name !== undefined) p.name = nameOf(m.name); if (m.car !== undefined && Object.hasOwn(CARS, m.car)) { const old = p.v; if (old) { view.removeCar(old); sim.ghosts = sim.ghosts.filter(g => g !== old); } const v = new Vehicle(clean(m.car, m.P), CARS[m.car].body, sim); v.ghost = true; v.id = m.car; v.ses = SES.clean(m.S, m.car); if (old) HALAT.swap(old, v, p.car !== m.car); v.dv = [0, 0, 0]; if (old && p.car === m.car) v.dents = old.dents; view.buildCar(v); v.p = [0, -500, 0]; sim.ghosts.push(v); p.lead = DELAY; p.v = v; p.car = m.car; p.fresh = true; }
   ui(); return p;
 }
-function dropPeer(id, quiet) { const p = P.get(id); if (!p) return; if (p.v) { HALAT.gone(p.v); view.removeCar(p.v); sim.ghosts = sim.ghosts.filter(g => g !== p.v); } p.tag.remove(); P.delete(id); if (!quiet) toast(p.name + ' ayrıldı'); ui(); }
+function dropPeer(id, quiet) { allow.delete(id); deny.delete(id); for (const q of P.values()) if (q.rope?.t === id) q.rope = null; const p = P.get(id); if (!p) return; if (p.v) { HALAT.gone(p.v); view.removeCar(p.v); sim.ghosts = sim.ghosts.filter(g => g !== p.v); } p.tag.remove(); P.delete(id); if (!quiet) toast(p.name + ' ayrıldı'); ui(); }
 
 function pack() {
-  const v = G.car, a = new Float32Array(NF); a[0] = me; a[1] = now() - T0; a.set(v.p, 2); a.set(v.q, 5); a.set(v.v, 9); a[12] = v.lifts[0]; a[13] = v.lifts[1]; a[14] = v.in.thr;
+  const v = G.car, a = new Float32Array(NF); a[0] = me; a[1] = now() - T0; a.set(v.p, 2); a.set(v.q, 5); a.set(v.v, 9); a[12] = v.lifts[0]; a[13] = v.lifts[1]; a[14] = v.in.thr; a[47] = v.rpm || 850; a[48] = v.beats % 65536;
   v.wh.forEach((w, i) => a.set([w.s, w.om, w.defl || 0, w.on ? w.surf : -1, w.sv || 0, w.sink || 0, w.st || 0, w.cam || 0], 15 + i * 8)); return a;
 }
 function gotState(id, buf) {
@@ -50,7 +50,7 @@ function pose(p, dt) {
   if (ex) { const h = Math.min(ex, 0.15) / 2, [x, y, z, o] = q, [e, f, g] = w; q = unit([x + h * (e * o + f * z - g * y), y + h * (f * o + g * x - e * z), z + h * (g * o + e * y - f * x), o + h * (-e * x - f * y - g * z)]); }
   v.v = [m(9), m(10), m(11)]; v.w = w; const tp = [0, 1, 2].map(i => m(2 + i) + v.v[i] * ex), jump = p.fresh || Math.hypot(...tp.map((x, i) => x - v.p[i])) > 3, f = jump ? 1 : 1 - Math.exp(-dt * 12), d = v.q[0] * q[0] + v.q[1] * q[1] + v.q[2] * q[2] + v.q[3] * q[3] < 0 ? -1 : 1;
   v.p = v.p.map((x, i) => x + (tp[i] - x) * f); v.q = unit(v.q.map((x, i) => x * d + (q[i] - x * d) * (jump ? 1 : 1 - Math.exp(-dt * 20)))); for (let i = 0; i < 3; i++) v.dv[i] *= jump ? 0 : Math.exp(-dt * 5); if (jump) v.fresh = true;
-  v.mat(); v.lifts = [m(12), m(13)]; v.in.thr = m(14); v.solid = now() - p.at < 0.5;
+  v.mat(); v.lifts = [m(12), m(13)]; v.in.thr = m(14); v.rpm = clamp(m(47), 0, 20000); v.beats = b[48]; v.solid = now() - p.at < 0.5;
   const PP = v.P, up = v.up();
   v.wh.forEach((w, i) => {
     const j = 15 + i * 8; w.s = m(j); w.om = clamp(m(j + 1), -600, 600); w.defl = clamp(m(j + 2), 0, PP.R * 0.6); w.on = b[j + 3] >= 0; w.surf = clamp(Math.round(b[j + 3]), 0, SURF.length - 1); w.sv = m(j + 4); w.slip = 0; w.sink = m(j + 5); w.st = m(j + 6); w.cam = m(j + 7); w.ang += w.om * dt;
@@ -66,15 +66,37 @@ function gotDents(p, L) { const v = p.v; if (!v || !Array.isArray(L)) return; co
 /* halat: takan kişi kendi halatını yönetir, ötekiler yalnızca kendi araçlarına düşen kuvveti hesaplar */
 let rJ, rT = 0;
 const idOf = v => v === G.car ? me : [...P.values()].find(p => p.v === v)?.id, carOf = id => id === me ? G.car : P.get(id)?.v;
-const wire = r => { const t = r.b.v ? idOf(r.b.v) : -1; return r.b.v && t === undefined ? null : { h: r.a.h, t, th: r.b.v ? r.b.h : 0, p: r.b.v ? null : r.b.p.map(x => +x.toFixed(2)), k: r.b.tree ? 1 : r.b.stake ? 2 : 0, L: +r.L.toFixed(2), brk: r.brk, str: r.str }; };
+const wire = r => { const t = r.b.v ? idOf(r.b.v) : -1; return r.b.v && t === undefined ? null : { token: r.token, h: r.a.h, t, th: r.b.v ? r.b.h : 0, p: r.b.v ? null : r.b.p.map(x => +x.toFixed(2)), k: r.b.tree ? 1 : r.b.stake ? 2 : 0, L: +r.L.toFixed(2), brk: r.brk, str: r.str }; };
 const ropeOf = id => (sim.ropes || []).find(r => !r.own && r.from === id);
 function gotRope(id, m) { // gelen veri sınırlanır
+  const permit = allow.get(id);
+  if (m && (!Number.isInteger(m.t) || m.t < -1 || m.t >= MAX || (m.t >= 0 && (!Number.isSafeInteger(m.token) || m.token <= 0)))) m = null;
+  if (m?.t === me) {
+    if (permit?.token !== m.token || now() >= permit.until) return null;
+    permit.until = Infinity;
+  } else if (permit && (permit.until === Infinity || now() >= permit.until)) allow.delete(id);
   const v = carOf(id), old = ropeOf(id), q = m && typeof m === 'object' ? m : null, t = q ? num(q.t, -1, MAX - 1, -1) : -1, to_ = t >= 0 ? carOf(t) : null; if (!q || !v || t === id || (t >= 0 ? !to_ : !(Array.isArray(q.p) && q.p.length === 3 && q.p.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e4)))) { if (old) { sim.untie(old); HALAT.ui(); } return null; }
   const h = Math.round(num(q.h, 0, 3, 0)), th = Math.round(num(q.th, 0, 3, 0)), L = num(q.L, 1, 90, 10), brk = num(q.brk, 1e4, 3e5, 9e4), str = num(q.str, 0.01, 0.4, 0.03), k = num(q.k, 0, 2, 0);
   if (old && old.a.h === h && old.b.v === (to_ || undefined) && (to_ ? old.b.h === th : old.b.p.every((x, i) => x === q.p[i]))) { old.Lt = L; old.brk = brk; old.str = str; } else { if (old) sim.untie(old); const r = sim.tie({ v, h }, to_ ? { v: to_, h: th } : { p: [...q.p], tree: k === 1, stake: k === 2 }, { own: false, from: id, L, Lt: L, brk, str }); r.d = null; if (to_ === G.car) toast(P.get(id).name + ' sana halat taktı'); HALAT.ui(); }
-  return { h, t, th, p: to_ ? null : q.p, k, L, brk, str };
+  return { token: q.token, h, t, th, p: to_ ? null : q.p, k, L, brk, str };
 }
-function cutRope(r) { const m = { k: 'cut', o: r.from }; if (host) { const l = links.get(r.from); if (l) to(l, { id: 0, ...m }); } else to(hc, m); sim.untie(r); HALAT.ui(); }
+// davet: 'ask' istek, 'ans' yanıt, 'nask' vazgeçme. Hepsi tek kişiye gider, konuklar arasında oda sahibi aktarır.
+let seq = 0; const allow = new Map(), deny = new Map(); const direct = (id, m) => { m = { ...m, to: id }; if (host) { const l = links.get(id); if (l) to(l, { id: 0, ...m }); } else if (hc) to(hc, m); };
+function gotAsk(from, m) {
+  const v = P.get(from)?.v, token = m.token; if (!v || !Number.isSafeInteger(token) || token <= 0) return;
+  if (m.k === 'ask') { // çapraz davette küçük oda numarası önce gelir
+    if (now() - (deny.get(from) ?? -99) < 4 || !HALAT.invite(v, token, from < me)) direct(from, { k: 'ans', token, ok: false });
+  } else if (m.k === 'nask') { if (allow.get(from)?.token === token) { allow.delete(from); gotRope(from, null); } HALAT.uninvite(v, token); }
+  else HALAT.answered(v, m.ok === true, token);
+}
+const ASK = ['ask', 'ans', 'nask'];
+Object.assign(NET, {
+  resetRopes() { allow.clear(); deny.clear(); rJ = undefined; for (const p of P.values()) p.rope = null; },
+  askRope(v) { const i = idOf(v); if (i === undefined || i === me || ropeOf(i)?.b.v === G.car) return false; const token = ++seq; direct(i, { k: 'ask', token }); return token; },
+  unaskRope(v, token) { const i = idOf(v); if (i !== undefined) direct(i, { k: 'nask', token }); },
+  answerRope(v, ok, token) { const i = idOf(v); if (i === undefined) return; if (ok) allow.set(i, { token, until: now() + 20 }); else deny.set(i, now()); direct(i, { k: 'ans', ok, token }); }
+});
+function cutRope(r) { allow.delete(r.from); const m = { k: 'cut', o: r.from }; if (host) { const l = links.get(r.from); if (l) to(l, { id: 0, ...m }); } else to(hc, m); sim.untie(r); HALAT.ui(); }
 function gotCut(from, o) { const r = HALAT.mine; if (o === me && r && r.b.v && r.b.v === P.get(from)?.v) HALAT.release(P.get(from).name + ' halatı çözdü'); }
 NET.cutRope = cutRope; NET.nameOf = v => NET.on ? v === G.car ? null : [...P.values()].find(p => p.v === v)?.name : null;
 let acc = 0, lastProg = '', pk = 0;
@@ -116,9 +138,10 @@ function onHost(l, m) {
     if (m.v !== VER) { to(l, { k: 'no', why: 'Oyun sürümleri farklı. İkiniz de sayfayı yenileyin.' }); return; } let id = 1; while (links.has(id)) id++; if (id >= MAX) { to(l, { k: 'no', why: `Oda dolu (en çok ${MAX} kişi).` }); return; }
     const car = Object.hasOwn(CARS, m.car) ? m.car : 'klasik'; l.id = id; l.in = true; links.set(id, l); setPeer(id, { name: m.name, car, P: m.P, S: m.S });
     const all = [{ id: 0, name: myName, car: O.car, P: G.car.P, S: G.car.ses, prog: { i: G.lap.i, t: G.lap.t, done: !!G.lap.end } }, ...[...P.values()].filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name, car: p.car, P: p.v.P, S: p.v.ses, prog: p.prog }))];
-    to(l, JSON.parse(JSON.stringify({ k: 'hi', id, all, world: worldMsg().w }))); to(l, courseMsg()); send({ k: 'join', id, name: P.get(id).name, car, P: P.get(id).v.P, S: P.get(id).v.ses }, id); toast(P.get(id).name + ' katıldı'); resend(); setTimeout(() => { for (const p of P.values()) if (p.id !== id && p.rope) to(l, { k: 'rope', id: p.id, r: p.rope }); for (const p of P.values()) if (p.id !== id && p.v?.dents?.length) to(l, { k: 'dmg', id: p.id, L: p.v.dents.map(e => [...e.p, ...e.n, e.r, e.d]) }); }, 300); return;
+    to(l, JSON.parse(JSON.stringify({ k: 'hi', v: VER, id, all, world: worldMsg().w }))); to(l, courseMsg()); send({ k: 'join', id, name: P.get(id).name, car, P: P.get(id).v.P, S: P.get(id).v.ses }, id); toast(P.get(id).name + ' katıldı'); resend(); setTimeout(() => { for (const p of P.values()) if (p.id !== id && p.rope) to(l, { k: 'rope', id: p.id, r: p.rope }); for (const p of P.values()) if (p.id !== id && p.v?.dents?.length) to(l, { k: 'dmg', id: p.id, L: p.v.dents.map(e => [...e.p, ...e.n, e.r, e.d]) }); }, 300); return;
   }
   if (m.k === 'ping') { to(l, { k: 'pong', t: num(m.t, 0, 1e9, 0) }); return; } if (m.k === 'pong') { l.lat = clamp((now() - num(m.t, 0, 1e9, now())) / 2, 0, 0.5); return; }
+  if (l.in && ASK.includes(m.k)) { const t = num(m.to, 0, MAX - 1, -1); if (t === 0) gotAsk(l.id, m); else if (links.has(t) && t !== l.id) to(links.get(t), { k: m.k, id: l.id, to: t, token: m.token, ok: m.ok === true }); return; }
   if (l.in && m.k === 'cut') { const o = num(m.o, 0, MAX - 1, -1); if (o === 0) gotCut(l.id, 0); else if (links.has(o) && o !== l.id) to(links.get(o), { k: 'cut', id: l.id, o }); return; }
   if (l.in && common(l.id, m)) { const p = P.get(l.id); send(m.k === 'rope' ? { k: 'rope', id: l.id, r: p.rope } : m.k === 'dmg' ? { k: 'dmg', id: l.id, L: (p.v?.dents || []).map(e => [...e.p, ...e.n, e.r, e.d]) } : m.k === 'car' ? { k: 'car', id: l.id, car: p.car, P: p.v.P, S: p.v.ses } : { k: 'prog', id: l.id, ...p.prog }, l.id); }
 }
@@ -126,10 +149,10 @@ function onGuest(m) {
   if (!m || typeof m !== 'object') return; hc.seen = now();
   if (m.k === 'ping') { to(hc, { k: 'pong', t: num(m.t, 0, 1e9, 0) }); if (m.L && typeof m.L === 'object') for (const p of P.values()) p.lat = num(m.L[p.id], 0, 0.5, 0.03); return; } if (m.k === 'pong') { lat0 = clamp((now() - num(m.t, 0, 1e9, now())) / 2, 0, 0.5); return; }
   if (m.k === 'no') { fail(String(m.why).slice(0, 120)); return; }
-  if (m.k === 'hi' && !NET.on) { me = num(m.id, 1, MAX - 1, 1); enter(false); applyW(m.world); for (const p of (Array.isArray(m.all) ? m.all : []).slice(0, MAX)) { const i = num(p?.id, 0, MAX - 1, -1); if (i >= 0 && i !== me) { setPeer(i, p); common(i, { k: 'prog', ...p.prog }); } } return; }
+  if (m.k === 'hi' && !NET.on) { if (m.v !== VER) return fail('Oyun sürümleri farklı.'); me = num(m.id, 1, MAX - 1, 1); enter(false); applyW(m.world); for (const p of (Array.isArray(m.all) ? m.all : []).slice(0, MAX)) { const i = num(p?.id, 0, MAX - 1, -1); if (i >= 0 && i !== me) { setPeer(i, p); common(i, { k: 'prog', ...p.prog }); } } return; }
   if (!NET.on) return; const id = num(m.id, 0, MAX - 1, -1);
   if (m.k === 'world') applyW(m.w); else if (m.k === 'course') { try { if (typeof m.data === 'string' && m.data.length < 3e6) { const d = JSON.parse(m.data); if (Array.isArray(d.objs)) d.objs.length = Math.min(d.objs.length, 1500); G.loadC('?', d); } else if (Object.hasOwn(COURSES, m.c)) G.loadC(m.c); for (const p of P.values()) { p.prog = { i: 0, t: 0, done: false }; p.fresh = true; } } catch { toast('Arkadaşının parkuru açılamadı'); } }
-  else if (m.k === 'race') race(); else if (m.k === 'join' && id > 0 && id !== me) { setPeer(id, m); toast(P.get(id).name + ' katıldı'); } else if (m.k === 'left' && id > 0) dropPeer(id); else if (m.k === 'cut' && id >= 0) gotCut(id, num(m.o, 0, MAX - 1, -1)); else if (id >= 0 && id !== me) common(id, m);
+  else if (m.k === 'race') race(); else if (m.k === 'join' && id > 0 && id !== me) { setPeer(id, m); toast(P.get(id).name + ' katıldı'); } else if (m.k === 'left' && id > 0) dropPeer(id); else if (ASK.includes(m.k) && id >= 0) gotAsk(id, m); else if (m.k === 'cut' && id >= 0) gotCut(id, num(m.o, 0, MAX - 1, -1)); else if (id >= 0 && id !== me) common(id, m);
 }
 function applyW(w) { if (!w || typeof w !== 'object') return; const R = { g: [0, 30], grip: [0.05, 3], wet: [0, 1], wind: [0, 60], windD: [-360, 360] }; for (const k in R) O[k] = num(w[k], ...R[k], O[k]); if (typeof w.therm === 'boolean') O.therm = w.therm; if (typeof w.bump === 'boolean') O.bump = w.bump; O.dmg = num(w.dmg, 0, 3, O.dmg); G.applyWorld(); G.panel(); }
 

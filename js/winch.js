@@ -2,7 +2,7 @@
 'use strict';
 {
 const G = window.oyun, { $, el, toast, O, sim, view, world, keys, btn } = G, { HOOKS, endAt } = window.ROPE, V3 = THREE.Vector3;
-let mine = null, aim = false, hk = -1, ptr = null, hov = null, press = 0, tick = 0;
+let mine = null, aim = false, hk = -1, ptr = null, hov = null, press = 0, tick = 0, ask = null, wait = null; // ask: bana gelen davet, wait: yanıt beklediğim davet
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), opts = () => ({ brk: O.hBrk * 1000, win: O.hWin * 1000, spd: O.hSpd, str: O.hStr / 100, max: O.hMax });
 const others = () => view.cars.map(c => c.v).filter(v => v !== G.car && v.p[1] > -100), nameV = v => window.NET?.nameOf?.(v) || Object.values(CARS).find(c => c.body === v.body)?.name || 'Araç';
 const nameT = t => t.v ? nameV(t.v) : t.what || 'Sabit nokta';
@@ -26,14 +26,30 @@ function nearest() { // en uygun hedef: önce araç, sonra ağaç ve kaya, hiçb
 }
 
 /* ---------- takma, çözme ---------- */
-function attach(t) {
-  if (!t) return; if (t.bad) return toast(t.bad); const a = { v: G.car, h: mineHook(t) }, d = far(endAt(a), endAt(t)); if (d > O.hMax) return toast(`Halat yetmiyor: ${d.toFixed(0)} m, en çok ${O.hMax} m`);
-  if (mine) sim.untie(mine); if (t.v && t.v === G.mate && !O.matePark) G.setPark(true); mine = sim.tie(a, { ...t }, opts()); aim = false; hov = null; toast('Halat takıldı: ' + nameT(t)); ui();
+function attach(t, token) {
+  if (!t || ask) return; if (t.bad) return toast(t.bad); if (wait) unask(); const a = { v: G.car, h: mineHook(t) }, d = far(endAt(a), endAt(t)); if (d > O.hMax) return toast(`Halat yetmiyor: ${d.toFixed(0)} m, en çok ${O.hMax} m`);
+  if (t.v && !token && window.NET?.on && mine?.b.v !== t.v) { // başka oyuncunun aracı: önce izin istenir
+    const id = NET.askRope(t.v); if (!id) return; wait = { t, id, at: performance.now() }; aim = false; hov = null; ui(); return toast(nameV(t.v) + ' davet edildi, yanıtı bekleniyor'); }
+  token ||= mine?.b.v === t.v ? mine?.token : null; if (mine) sim.untie(mine); if (t.v && t.v === G.mate && !O.matePark) G.setPark(true); mine = sim.tie(a, { v: t.v, h: t.h, p: t.p, what: t.what, tree: t.tree, stake: t.stake }, { ...opts(), token }); aim = false; hov = null; toast('Halat takıldı: ' + nameT(t)); ui();
 }
 function release(msg = 'Halat çözüldü') { if (mine) { sim.untie(mine); mine = null; if (msg) toast(msg); } ui(); }
 const onMe = () => (sim.ropes || []).find(r => !r.own && r.b.v === G.car);
-function toggle() { if (G.editing) return; if (mine) return release(); if (aim) return attach(nearest()); aim = true; ptr = null; ui(); }
-function cancel() { if (aim) { aim = false; hov = null; ui(); } }
+function unask(msg) { if (!wait) return; const { t, id } = wait; wait = null; window.NET?.unaskRope(t.v, id); if (msg) toast(msg); ui(); }
+function answered(v, ok, id) {
+  if (wait?.id !== id || wait.t.v !== v) return;
+  if (performance.now() - wait.at >= 20000) return unask('Davet süresi doldu');
+  const t = wait.t; wait = null;
+  if (ok) { attach(t, id); if (mine?.token !== id) window.NET?.unaskRope(v, id); } else toast(nameV(v) + ' halatı kabul etmedi'); ui();
+}
+function invite(v, id, priority) {
+  if (ask || G.editing || mine?.b.v === v || onMe()) return false;
+  if (wait) { if (wait.t.v !== v || !priority) return false; unask(); }
+  aim = false; hov = null; ask = { v, id, at: performance.now() }; ui(); return true;
+}
+function uninvite(v, id) { if (ask?.v === v && ask.id === id) { ask = null; ui(); } }
+function answer(ok) { if (!ask) return false; const { v, id, at } = ask; ask = null; window.NET?.answerRope(v, ok && performance.now() - at < 20000, id); ui(); return true; }
+function toggle() { if (G.editing || ask) return; if (wait) return unask('Davet geri alındı'); if (mine) return release(); if (aim) return attach(nearest()); aim = true; ptr = null; ui(); }
+function cancel() { if (answer(false)) return; if (wait) return unask('Davet geri alındı'); if (aim) { aim = false; hov = null; ui(); } }
 
 /* ---------- çizim ---------- */
 const N = 26, M = 6, draws = new Map(); let ghost;
@@ -61,9 +77,11 @@ function render() {
 const box = $('rope'); let info, bar, kn; const lab = s => { if (info && info.textContent !== s) info.textContent = s; };
 const holdBtn = (t, k, title) => { const b = btn(t, false, () => { }, title); b.onpointerdown = e => { press = k; try { b.setPointerCapture(e.pointerId); } catch { } }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { press = 0; }; b.classList.add('hold'); return b; };
 function ui() {
-  const by = onMe(); box.hidden = !(aim || mine || by); $('bRope').className = aim || mine ? 'on' : ''; document.body.classList.toggle('aiming', aim); press = 0; if (box.hidden) return; info = el('span'); bar = el('u'); kn = el('output'); const out = [];
+  const by = onMe(); box.hidden = !(aim || mine || by || ask || wait); $('bRope').className = aim || mine || wait ? 'on' : ''; document.body.classList.toggle('aiming', aim); press = 0; if (box.hidden) return; info = el('span'); bar = el('u'); kn = el('output'); const out = [];
   const hooks = () => el('div', { className: 'row' }, ...[-1, 0, 1, 2, 3].map(h => btn(h < 0 ? 'Oto' : HOOKS[h], mine ? mine.a.h === h : hk === h, () => { hk = h; if (mine) { const b = mine.b; attach(b); } else ui(); }, h > 1 ? 'Yan kanca: yan yatan ya da ters dönen aracı doğrultur' : 'Aracının hangi kancası')));
-  if (aim) out.push(el('b', { textContent: 'Halatı nereye bağlayayım?' }), info, el('small', { textContent: 'Araca, ağaca, kayaya ya da yere tıkla.' }), hooks(), el('div', { className: 'row' }, btn('En yakına', true, () => attach(nearest()), 'Z'), btn('Vazgeç', false, cancel, 'Esc')));
+  if (ask) out.push(el('b', { textContent: nameV(ask.v) + ' sana halat takmak istiyor' }), info, el('div', { className: 'row' }, btn('Kabul et', true, () => answer(true), 'Enter'), btn('Reddet', false, () => answer(false), 'Esc')));
+  else if (wait) out.push(el('b', { textContent: nameV(wait.t.v) + ' yanıtlasın diye bekleniyor' }), info, btn('Vazgeç', false, () => unask('Davet geri alındı'), 'Esc'));
+  else if (aim) out.push(el('b', { textContent: 'Halatı nereye bağlayayım?' }), info, el('small', { textContent: 'Araca, ağaca, kayaya ya da yere tıkla.' }), hooks(), el('div', { className: 'row' }, btn('En yakına', true, () => attach(nearest()), 'Z'), btn('Vazgeç', false, cancel, 'Esc')));
   else if (mine) out.push(el('b', { textContent: nameT(mine.b) }), el('div', { className: 'ten' }, bar, kn), info, hooks(), el('div', { className: 'row' }, holdBtn('Sar', -1, 'U: basılı tut, halatı sar'), holdBtn('Bırak', 1, 'I: basılı tut, halatı sal'), btn('Çöz', false, () => release(), 'Z')));
   else out.push(el('b', { textContent: nameV(by.a.v) + ' sana halat taktı' }), el('div', { className: 'ten' }, bar, kn), info, el('div', { className: 'row' }, btn('Halatı çöz', false, () => window.NET?.cutRope(by))));
   if (G.mate && !window.NET?.on) out.push(btn('Diğer araca geç', false, () => G.swapCars(), '. (nokta)')); box.replaceChildren(...out);
@@ -75,6 +93,7 @@ function step() {
     Object.assign(mine, opts()); mine.u = press || (keys.has('u') ? -1 : keys.has('i') || keys.has('ı') ? 1 : 0); if (window.NET?.wait || G.editing) mine.u = 0;
     if (mine.cut) { const c = mine.cut; if (c === 'koptu') window.SES?.hit(1); release(c === 'koptu' ? 'Halat koptu!' : 'Halat çözüldü'); }
   }
+  const q = ask || wait; if (q) { const s = 20 - (performance.now() - q.at) / 1000; if (s <= 0) ask ? answer(false) : unask('Yanıt gelmedi, halat takılmadı'); else lab(`${Math.ceil(s)} sn` + (ask ? ' içinde yanıtlamazsan takılmaz' : '')); return; }
   const r = mine || onMe(); if (!!r !== !!(info && !box.hidden) && !aim) ui(); if (r && bar && tick++ % 5 === 0) { const f = r.Ts / r.brk; bar.style.width = clamp(f * 100, 0, 100) + '%'; bar.style.background = f > 0.7 ? 'var(--bad)' : f > 0.4 ? 'var(--hot)' : 'var(--ok)'; kn.textContent = (r.Ts / 1000).toFixed(1) + ' kN'; lab(`${(r.d ?? 0).toFixed(1)} m` + (r.L > r.d + 0.1 ? `, ${(r.L - r.d).toFixed(1)} m boş` : r.u < 0 && r.Ts > r.win * 0.93 ? ', vinç zorlanıyor' : ', gergin')); }
 }
 // Çekilen araç boşa alınır ve freni bırakılır; başka aracı çeken araç kendini frenler.
@@ -86,9 +105,9 @@ function ctl(v, I) {
 }
 
 /* ---------- oda ---------- */
-const clear = () => { sim.ropes = []; mine = null; aim = false; hov = null; ui(); };
-function swap(a, b) { for (const r of sim.ropes || []) for (const e of [r.a, r.b]) if (e.v === a) { e.v = b; r.d = null; } ui(); }
-function gone(v) { if (mine && (mine.a.v === v || mine.b.v === v)) release('Halat çözüldü'); sim.ropes = (sim.ropes || []).filter(r => r.a.v !== v && r.b.v !== v); ui(); }
-window.HALAT = { step, ctl, render, ui, clear, swap, gone, toggle, cancel, release, attach, nearest, at, get mine() { return mine; }, get aim() { return aim; }, hover(x, y) { if (aim) ptr = [x, y]; }, click(x, y) { if (!aim) return; ptr = [x, y]; attach(at(x, y)); } };
+const clear = () => { unask(); answer(false); window.NET?.resetRopes(); sim.ropes = []; mine = null; aim = false; hov = null; ask = wait = null; ui(); };
+function swap(a, b, changed = false) { if (changed) { if (b === G.car || ask?.v === a) answer(false); if (b === G.car || wait?.t.v === a) unask(); } if (ask?.v === a) ask.v = b; if (wait?.t.v === a) wait.t.v = b; for (const r of sim.ropes || []) for (const e of [r.a, r.b]) if (e.v === a) { e.v = b; r.d = null; } ui(); }
+function gone(v) { if (ask?.v === v) ask = null; if (wait?.t.v === v) wait = null; if (mine && (mine.a.v === v || mine.b.v === v)) release('Halat çözüldü'); sim.ropes = (sim.ropes || []).filter(r => r.a.v !== v && r.b.v !== v); ui(); }
+window.HALAT = { invite, uninvite, answer, answered, get ask() { return ask; }, get wait() { return wait; }, step, ctl, render, ui, clear, swap, gone, toggle, cancel, release, attach: t => attach(t), nearest, at, get mine() { return mine; }, get aim() { return aim; }, hover(x, y) { if (aim) ptr = [x, y]; }, click(x, y) { if (!aim) return; ptr = [x, y]; attach(at(x, y)); } };
 $('bRope').onclick = toggle; ui();
 }

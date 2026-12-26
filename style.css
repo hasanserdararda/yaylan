@@ -50,3 +50,7 @@ dialog{background:var(--p);color:var(--ink);border:0;border-radius:8px;padding:2
 @media(pointer:coarse){#touch{position:fixed;right:12px;left:12px;bottom:130px;display:flex;gap:8px;pointer-events:none}#touch button{pointer-events:auto;padding:18px 16px;touch-action:none;user-select:none}#touch button:nth-child(2){margin-right:auto}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:1330px){body:has(#panel:not(.off)) #trac{display:none}}
+
+#drift{position:fixed;left:calc(50% - 90px);top:150px;transform:translateX(-50%);text-align:center;color:#16302f;pointer-events:none;font-variant-numeric:tabular-nums}#drift b{display:block;font:700 44px/1 "Barlow Condensed",sans-serif;min-height:44px;white-space:pre}body.editing #drift{display:none}
+@media(max-width:820px){#drift{left:50%}}
+#rpm{position:relative}#rpm:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--cut,-10%) - 2px);width:2px;background:white;box-shadow:0 0 2px black}
