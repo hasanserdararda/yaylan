@@ -25,6 +25,18 @@
   const left = mk('div', { id: 'mleft' }), kay = mk('div', { id: 'mkay' }), sheet = mk('div', { id: 'sheet' }, $('panel')); W.append(sheet, bar); $('body').before(kay); kay.append(left, $('body')); W.append($('spd')); left.append($('top'), $('drv'), $('trac'), $('cams')); $('tip').textContent = '';
   for (const id of ['bEdit', 'bNet', 'bHelp']) $(id).addEventListener('click', () => menu(false));
   const fs = () => { bFull.textContent = full() ? 'Küçült' : 'Tam ekran'; }; for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, fs);
+  // ayar çubukları: yalnızca yana sürükleyince değişir. Dokunmak ve menüyü kaydırmak değeri bozmaz, değer parmağa atlamaz.
+  { let c = null; const son = v => { if (!c || v.pointerId !== c.id) return; const q = c; c = null; if (q.on) { q.r.classList.remove('tut'); q.r.dispatchEvent(new Event('change', { bubbles: true })); } };
+    W.addEventListener('pointerdown', v => {
+      if (c || !v.isPrimary || v.button) return; const s = v.target.closest?.('.pr,.sl'), r = s?.querySelector('input[type=range]'); if (!r || r.disabled || v.target.closest('button,select,input')) return;
+      const q = r.getBoundingClientRect(); if (Math.abs(v.clientY - q.top - q.height / 2) > q.height / 2 + 8 || v.clientX < q.left - 8 || v.clientX > q.right + 8) return; c = { id: v.pointerId, r, s, x: v.clientX, y: v.clientY, w: q.width - 22, on: false };
+    });
+    W.addEventListener('pointermove', v => {
+      if (!c || v.pointerId !== c.id) return; const dx = v.clientX - c.x, dy = v.clientY - c.y;
+      if (!c.on) { if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { c = null; return; } if (Math.abs(dx) < 8) return; c.on = true; c.x = v.clientX; c.v = +c.r.value; c.r.classList.add('tut'); try { c.s.setPointerCapture(c.id); } catch { } return; }
+      const r = c.r, e = r.value; r.value = c.v + dx / c.w * (r.max - r.min); if (r.value !== e) r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    W.addEventListener('pointerup', son); W.addEventListener('pointercancel', son); }
   let sonT; MOB.tab = t => { sheet.dataset.tab = t; if (t !== sonT) { sonT = t; kay.scrollTop = 0; $('tip').textContent = ''; } const e = $('tabs').querySelector('.on'); if (e) $('tabs').scrollLeft = e.offsetLeft - $('tabs').clientWidth / 2 + e.offsetWidth / 2; };
   // menü ekranın bir bölümünü kaplar, araba kalan boşluğun ortasına kayar
   MOB.off = () => { if (!MOB.menu) return null; const r = sheet.getBoundingClientRect(); return innerWidth > innerHeight ? [r.width / 2, innerHeight * 0.1] : [0, r.height / 2 - innerHeight * 0.02]; };
