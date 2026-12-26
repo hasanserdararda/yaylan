@@ -73,7 +73,14 @@ class Vehicle {
       for (let i = 1; i <= n; i++) { const t = i / n, m = k => L[k] + (w.lastC[k] - L[k]) * t; T.carve(m(0), m(1), m(2), f[0], f[2], P.R, P.W, m(3), S.soft > 0.003, mark); }
     }
   }
-  steady() { return Math.abs(this.speed()) < 2 ? 0 : clamp(-dot(this.w, this.up()) * 4 * Math.sign(this.speed()), -0.3, 0.3); } // sürücünün direksiyonu düz tutması
+  // o hızda tekerin dönebileceği en büyük açı (radyan)
+  steerLim() { const P = this.P; return P.steerMax * Math.PI / 180 * (1 - P.steerSp * clamp((Math.abs(this.speed()) - 4) / 28, 0, 1)); }
+  // Tuşa basılmıyorken sürücünün düzeltmesi: tekeri aracın gerçekten gittiği yöne çevirir, savrulmayı hafifçe söndürür.
+  // Açı radyan hesaplanır, yoksa azami direksiyon açısı büyüdükçe düzeltme sertleşir ve araç sağa sola sallanır.
+  steady() {
+    const u = this.speed(); if (Math.abs(u) < 2) return 0; const f = this.inv(this.v), slip = u > 0 ? Math.atan2(f[0], f[2]) : 0;
+    return clamp((slip - 0.5 * dot(this.w, this.up()) * Math.sign(u)) * clamp((Math.abs(u) - 2) / 4, 0, 1), -0.6, 0.6) / Math.max(0.05, this.steerLim());
+  }
   speed() { const f = this.dir([0, 0, 1]); return dot(this.v, f); }
   up() { return this.dir([0, 1, 0]); }
 
@@ -258,7 +265,7 @@ class Vehicle {
     const P = this.P, g = this.env.g; this.mat(); this.Fo = [0, 0, 0]; this.To = [0, 0, 0];
     const up = this.up(), left = this.dir([1, 0, 0]), fw = this.dir([0, 0, 1]);
     // direksiyon
-    const spd = Math.abs(this.speed()), lim = P.steerMax * Math.PI / 180 * (1 - P.steerSp * clamp((spd - 4) / 28, 0, 1)), tgt = this.in.steer * lim, sv = P.steerV * Math.PI / 180 * dt;
+    const spd = Math.abs(this.speed()), lim = this.steerLim(), tgt = clamp(this.in.steer, -1, 1) * lim, sv = P.steerV * Math.PI / 180 * dt;
     this.steer += clamp(tgt - this.steer, -sv, sv);
     for (const w of this.wh) {
       const a = w.front ? P.f : P.r, o = this.wh[w.i ^ 1], loc = [w.side * P.track / 2, w.s, (w.front ? 1 : -1) * P.wb / 2]; w.hub = this.pt(loc); w.Qx = w.Qc || 0; w.Qc = 0;
