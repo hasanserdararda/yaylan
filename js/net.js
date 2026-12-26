@@ -196,7 +196,7 @@ function enter(h) {
 function leave(quiet) {
   gen++; clearTimeout(tmo); clearTimeout(ct); busy = false; NET.wait = false; clearInterval(cd); $('count').textContent = ''; for (const id of [...P.keys()]) dropPeer(id, true); links.clear(); pend.clear(); const p = peer; peer = hc = null; try { p?.destroy(); } catch { }
   if (NET.on) { HALAT.clear(); const own = NET.own, wasG = NET.guest; NET.on = NET.guest = false; NET.own = null; NET.slot = 0; G.lap.race = false; $('course').disabled = $('bEdit').disabled = false; const mate = own.mate; delete own.mate; Object.assign(O, own); G.applyWorld(); if (wasG) G.loadC(O.course); if (mate) G.setMate(mate); G.panel(); if (!quiet) toast('Odadan çıktın'); }
-  host = false; me = 0; code = ''; if (location.hash) history.replaceState(null, '', location.pathname + location.search); ui();
+  host = false; me = 0; code = ''; if (location.hash) history.replaceState(history.state, '', location.pathname + location.search); ui();
 }
 setInterval(() => { // canlılık: 20 sn ses çıkmayan bağlantı düşer
   if (!NET.on) return; if (host) { for (const [key, l] of [...pend]) { if (now() - l.seen > 20) gone(l, key); else to(l, { k: 'ping', t: now(), L: Object.fromEntries([...links].map(([i, q]) => [i, q.lat || 0.03])) }); } } else if (hc) { if (now() - hc.seen > 20) fail('Odayla bağlantı koptu.'); else to(hc, { k: 'ping', t: now() }); }
@@ -212,10 +212,14 @@ function startRace() { if (host) { if (G.editing) G.setEdit(false); send({ k: 'r
 
 /* ---------- arayüz ---------- */
 const link = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname + '#oda=' + code : '';
-const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); $('nMsg').textContent = ok; } catch { $('nLink').focus(); $('nLink').select(); say('Kopyalanamadı. Seçili metni elle kopyala.'); } };
+// pano izni yoksa eski yöntemle kopyalar, o da olmazsa metni seçili bırakır
+const copy = async (t, ok, e) => {
+  let oldu = false; try { await navigator.clipboard.writeText(t); oldu = true; } catch { const i = el('input', { value: t, readOnly: true }); i.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px'; $('net').append(i); i.focus(); i.setSelectionRange(0, t.length); try { oldu = document.execCommand('copy'); } catch { } i.remove(); }
+  if (oldu) { toast(ok); return say(ok); } if (e.select) { e.focus(); e.select(); } else getSelection().selectAllChildren(e); say('Kopyalanamadı. Seçili metni elle kopyala.');
+};
 function ui() {
   const on = NET.on, B = $('bNet'); B.textContent = on ? 'Oda ' + code : 'Arkadaşla oyna'; B.className = on ? 'on' : ''; $('nOut').hidden = on; $('nIn').hidden = !on; $('nOpen').disabled = $('nJoin').disabled = busy;
-  const L = $('peers'); L.hidden = !on; if (!on) return; $('nCode').textContent = code; const u = link(); $('nLink').hidden = $('nCopy').hidden = !u; if ($('nLink').value !== u) $('nLink').value = u; $('nFile').hidden = !!u; $('nRace').hidden = !host; $('nWait').hidden = host;
+  const L = $('peers'); L.hidden = !on; if (!on) return; if ($('nCode').textContent !== code) $('nCode').textContent = code; /* yeniden yazmak seçimi siler */ const u = link(); $('nLink').hidden = $('nCopy').hidden = !u; if ($('nLink').value !== u) $('nLink').value = u; $('nFile').hidden = !!u; $('nRace').hidden = !host; $('nWait').hidden = host;
   const l = G.lap, N = G.gates().length, all = [{ id: me, name: myName + ' (sen)', prog: { i: l.i, t: l.t, done: !!l.end } }, ...P.values()].sort((a, b) => (b.prog.done - a.prog.done) || (a.prog.done ? a.prog.t - b.prog.t : b.prog.i - a.prog.i) || a.id - b.id);
   const rows = all.map(p => [p.id, p.name || '', p.prog.done ? G.fmt(p.prog.t) : N ? `${Math.min(p.prog.i, N)}/${N}` : '']), key = JSON.stringify(rows); if (L.key === key) return; L.key = key;
   const mk = () => rows.map(([i, n, s]) => { const e = el('li', {}, el('i'), el('span', { textContent: n }), el('b', { textContent: s })); e.style.setProperty('--c', COL[i]); return e; }); L.replaceChildren(...mk()); $('nList').replaceChildren(...mk());
@@ -223,7 +227,7 @@ function ui() {
 $('nName').value = store.get('name', ''); $('nName').oninput = e => { myName = nameOf(e.target.value); store.set('name', e.target.value.trim().slice(0, 16)); };
 $('nCodeIn').oninput = e => { e.target.value = norm2(e.target.value); }; $('nCodeIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); join(e.target.value); } };
 $('bNet').onclick = () => { say(''); ui(); $('net').showModal(); }; $('nClose').onclick = () => { if (busy) leave(true); $('net').close(); }; $('nOpen').onclick = open; $('nJoin').onclick = () => join($('nCodeIn').value); $('nLeave').onclick = () => { leave(); $('net').close(); }; $('nRace').onclick = startRace;
-$('nCopy').onclick = () => copy(link(), 'Link kopyalandı'); $('nLink').onclick = e => e.target.select();
+$('nCopy').onclick = () => copy(link(), 'Link kopyalandı', $('nLink')); $('nCopyK').onclick = () => copy(code, 'Kod kopyalandı: ' + code, $('nCode')); $('nLink').onclick = e => e.target.select();
 function fromHash() { const m = /oda=([0-9a-z]+)/i.exec(location.hash); if (!m || NET.on) return; $('nCodeIn').value = norm2(m[1]); $('help').close(); say('Adını yaz ve Katıl düğmesine bas.'); ui(); if (!$('net').open) $('net').showModal(); $('nName').focus(); }
 addEventListener('hashchange', fromHash); ui(); fromHash();
 Object.assign(NET, { open, join, leave, startRace, P }); Object.defineProperty(NET, 'code', { get: () => code });

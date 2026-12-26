@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1f3a3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yaylan"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=14"></head><body>
+<link rel="stylesheet" href="style.css?v=15"></head><body>
 <canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
 <header id="top">
   <strong>Yaylan</strong>
@@ -40,13 +40,13 @@
   <div id="nOut"><label>Adın<input id="nName" type="text" maxlength="16" autocomplete="off" placeholder="Sürücü"></label>
     <section><h3>Yeni oda</h3><p>Seçtiğin parkurda oda açılır. Çıkan linki arkadaşına gönderirsin.</p><button id="nOpen" class="on">Oda aç</button></section>
     <section><h3>Odaya katıl</h3><p>Arkadaşının verdiği 5 karakterli kodu yaz.</p><div class="row"><input id="nCodeIn" type="text" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Oda kodu" placeholder="Kod"><button id="nJoin" class="on">Katıl</button></div></section></div>
-  <div id="nIn" hidden><p>Oda kodu</p><output id="nCode"></output><div class="row"><input id="nLink" type="text" readonly aria-label="Oda linki"><button id="nCopy">Linki kopyala</button></div><p id="nFile" hidden>Oyunu bilgisayarındaki dosyadan açtın, bu yüzden link yok. Arkadaşın aynı oyunu açıp bu kodu yazabilir.</p>
+  <div id="nIn" hidden><p>Oda kodu</p><div id="nKod"><output id="nCode"></output><button id="nCopyK">Kodu kopyala</button></div><div class="row"><input id="nLink" type="text" readonly aria-label="Oda linki"><button id="nCopy">Linki kopyala</button></div><p id="nFile" hidden>Oyunu bilgisayarındaki dosyadan açtın, bu yüzden link yok. Arkadaşın aynı oyunu açıp bu kodu yazabilir.</p>
     <ul id="nList"></ul><button id="nRace" class="on">Yarışı başlat</button><p id="nWait" hidden>Haritayı ve yarışı odayı açan yönetir.</p><button id="nLeave">Odadan çık</button></div>
   <p id="nMsg" role="status"></p><button id="nClose">Oyuna dön</button></dialog>
 <p id="load">3B kitaplığı yükleniyor. Uzun sürerse internet bağlantını kontrol et.</p>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 window.THREE = THREE;
-for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'ui', 'mobile', 'masa', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=14`; s.onload = ok; s.onerror = no; document.body.append(s); });
+for (const f of ['world', 'courses-extra', 'course-zirve', 'vehicles', 'physics', 'crash', 'rope', 'carbody', 'view', 'ui', 'mobile', 'masa', 'app', 'winch', 'sound', 'net']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${f}.js?v=15`; s.onload = ok; s.onerror = no; document.body.append(s); });
 document.getElementById('load').remove();
 </script></body></html>

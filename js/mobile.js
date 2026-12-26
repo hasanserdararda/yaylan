@@ -13,7 +13,7 @@
 
   /* ---------- kontrol ayarları ---------- */
   const EK = [['v', 'Arazi vitesi'], ['j', 'Ön kilit'], ['n', 'Orta kilit'], ['b', 'Arka kilit'], ['y', 'Çekiş'], ['o', 'Onar'], ['.', 'Diğer araç'], ['t', 'Ağır çekim'], ['u', 'Halatı sar'], ['i', 'Halatı bırak'], ['g', 'Saydam gövde']];
-  const D0 = { tur: 0, mes: 78, teker: 220, egim: 28, olu: 3, egri: 1.4, enc: 100, hiz: 20, don: 20, ters: false, gazT: 0, frenT: 0, pmin: 15, pyol: 75, pegri: 1, pbas: 20, pbir: 20, tut: false, hbT: 0, boy: 100, say: 30, solak: false, titres: false, kam: 1, kamT: false, hbG: true, bar: 'k', ek: '', msay: 0, mboy: 43, sade: true, yer: {}, surum: 0 };
+  const D0 = { tur: 0, mes: 78, teker: 220, egim: 28, olu: 3, egri: 1.4, enc: 100, hiz: 20, don: 20, ters: false, gazT: 0, frenT: 0, pmin: 15, pyol: 75, pegri: 1, pbas: 20, pbir: 20, tut: false, hbT: 0, boy: 100, say: 30, solak: false, titres: false, kam: 1, kamT: false, hbG: true, bar: 'k', ek: '', msay: 0, mboy: 43, kenar: 34, sade: true, yer: {}, surum: 0 };
   const D0E = { say: 72, bar: 'kdbh', mboy: 48 };
   const oku = () => { const o = structuredClone(D0); try { const s = JSON.parse(localStorage.getItem('yaylan.dokunma') || '{}'); for (const k in o) if (typeof s[k] === typeof o[k] && s[k] !== null) o[k] = s[k]; if (s.say && o.surum < 2) { if (o.say === D0E.say) o.say = D0.say; if (o.bar === D0E.bar) o.bar = D0.bar; if (o.mboy === D0E.mboy) o.mboy = D0.mboy; } } catch { } o.surum = 2; return o; }; // eski fabrika değerleri yenisiyle değişir
   let A = oku(), yt; const yaz = () => { clearTimeout(yt); yt = setTimeout(() => { try { localStorage.setItem('yaylan.dokunma', JSON.stringify(A)); } catch { } }, 250); };
@@ -31,7 +31,15 @@
   const { sheet, kay } = UI.kur({ kapat: () => menu(false), hizli, oyun: ['dok', 'kam', 'ses', 'dunya', 'halat'], alt: [kb('arkadas', 'Arkadaşla oyna', kapa(() => $('bNet').click())), kb('parkur', 'Parkur yap', kapa(() => $('bEdit').click())), kb('yardim', 'Yardım', kapa(() => start.showModal()))] }); W.append(bBos); $('tip').textContent = '';
   // ayarın adına dokununca açıklaması altında açılır
   kay.addEventListener('click', v => { const e = v.target.closest('.pr>span')?.parentNode; if (e?.dataset.d) e.classList.toggle('ac'); });
-  const fs = () => { tFull.lastChild.textContent = full() ? 'Küçült' : 'Tam ekran'; }; for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, fs);
+  const kose = ib('tam', 'Tam ekran', toggleFull); kose.id = 'mtam'; if (!app) W.append(kose); // sağ üst köşe, tam ekrandayken gizli
+  // geri hareketi oyundan çıkarmaz: önce açık pencereyi ya da menüyü kapatır, çıkmak için üst üste iki kez gerekir.
+  // Tarayıcı, dokunmadan eklenen geçmiş kaydını saymaz, bu yüzden kayıt dokununca eklenir.
+  const kapan = () => history.state?.oyun; const kur = () => { if (!kapan()) history.pushState({ oyun: 1 }, ''); };
+  addEventListener('pointerup', kur, true); addEventListener('click', kur, true);
+  addEventListener('popstate', () => { if (kapan()) return; release(); const d = D.querySelector('dialog[open]'); if (d) d.close(); else if (MOB.duzen) duzenle(false); else if (G()?.editing) G().setEdit(false); else if (MOB.menu) menu(false); else G()?.toast('Çıkmak için bir kez daha geri kaydır'); });
+  // iPhone'da kenardan başlayan kaydırma sayfayı geri almasın
+  addEventListener('touchstart', e => { const x = e.touches[0]?.clientX; if (e.cancelable && (x < 28 || x > innerWidth - 28) && !e.target.closest('button,select,input,textarea,dialog,#sheet')) e.preventDefault(); }, { passive: false });
+  const fs = () => { tFull.lastChild.textContent = full() ? 'Küçült' : 'Tam ekran'; kose.hidden = !!full(); }; for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, fs);
   // ayar çubukları: yalnızca yana sürükleyince değişir. Dokunmak ve menüyü kaydırmak değeri bozmaz, değer parmağa atlamaz.
   { let c = null; const son = v => { if (!c || v.pointerId !== c.id) return; const q = c; c = null; if (q.on) { q.r.classList.remove('tut'); q.r.dispatchEvent(new Event('change', { bubbles: true })); } };
     W.addEventListener('pointerdown', v => {
@@ -95,7 +103,7 @@
 
   /* ---------- görünüm ve yerleşim ---------- */
   function uygula() {
-    MOB.kam = A.kam; MOB.kamT = A.kamT ? -1 : 1; const s = W.style; s.setProperty('--k', A.boy / 100); s.setProperty('--say', A.say / 100); s.setProperty('--ma', 1 - A.msay / 100); s.setProperty('--mb', A.mboy); st.dataset.tur = A.tur; W.classList.toggle('solak', A.solak); hb.hidden = !A.hbG; BAR.forEach(([k], i) => barB[i].hidden = !A.bar.includes(k));
+    MOB.kam = A.kam; MOB.kamT = A.kamT ? -1 : 1; const s = W.style; s.setProperty('--k', A.boy / 100); s.setProperty('--ks', A.kenar + 'px'); s.setProperty('--say', A.say / 100); s.setProperty('--ma', 1 - A.msay / 100); s.setProperty('--mb', A.mboy); st.dataset.tur = A.tur; W.classList.toggle('solak', A.solak); hb.hidden = !A.hbG; BAR.forEach(([k], i) => barB[i].hidden = !A.bar.includes(k));
     ekBirak(); ek.replaceChildren(...EK.filter(([k]) => A.ek.includes(k)).map(([k, t]) => { const e = b(t); hold(e, () => yolla('keydown', k), () => { }, () => yolla('keyup', k)); return e; })); ek.hidden = !ek.children.length; if (A.tur === 3 && !window.DeviceOrientationEvent?.requestPermission) egimAc(); yerles();
   }
   function yerles() { const Y = MOB.menu ? {} : A.yer.yatay || {}; for (const e of PARCA) { const p = Y[e.id], s = e.style; e.classList.toggle('ozel', !!p); s.left = p ? cl(p[0], 0.03, 0.97) * 100 + '%' : ''; s.top = p ? cl(p[1], 0.05, 0.96) * 100 + '%' : ''; s.setProperty('--s', p ? p[2] : 1); if (p && e.offsetWidth) { const c = getComputedStyle(pads), x = e.offsetWidth / 2, y = e.offsetHeight / 2, f = parseFloat; s.left = cl(p[0] * innerWidth, f(c.paddingLeft) + x, innerWidth - f(c.paddingRight) - x) + 'px'; s.top = cl(p[1] * innerHeight, 10 + y, innerHeight - f(c.paddingBottom) - y) + 'px'; } } }
@@ -128,11 +136,11 @@
       ...(A.gazT === 2 && A.frenT === 2 ? [] : [R('pmin', 'İlk dokunuş', 0, 60, 1, '%', 'Pedala en alttan dokununca verilen güç.'), R('pyol', 'Pedal yolu', 30, 100, 5, '%', 'Pedalın ne kadarında tam güce ulaşılsın.'), R('pegri', 'Pedal eğrisi', 0.4, 3, 0.1, '', '1 düz orantı. Büyüdükçe başta hafif, sonda sert.')]),
       R('pbas', 'Basma hızı', 0.5, 20, 0.5, '', '20 anında uygular. Küçük değer gazı yavaş yavaş verir.'), R('pbir', 'Bırakma hızı', 0.5, 20, 0.5, '', '20 anında keser.'), R('tut', 'Gaz kilitlensin', 'sw', null, 'Parmağını çekince gaz o seviyede kalır, frene basınca bırakır.'),
       h('El freni ve vites'), R('hbT', 'El freni', 'sel', ['Basılı tut', 'Aç / kapat', 'Kademeli'], 'Kademelide düğmenin üst kısmı daha çok çeker.'), row(['autoG', 'Vites', 'sel', ['Elle', 'Otomatik'], 'Ellede Vites + ve − düğmeleri çıkar.'], () => car.P.autoG, v => { car.P.autoG = !!v; if (v && car.gear < 1) car.gear = 1; changed('autoG'); }),
-      h('Düğmelerin yeri ve boyu'), el('div', { className: 'row' }, btn('Yerlerini düzenle', false, () => duzenle(true))), R('boy', 'Boyut', 60, 160, 5, '%', 'Bütün düğmeler. Tek tek büyütmek için Yerlerini düzenle.'), R('say', 'Koyuluk', 10, 100, 5, '%', 'Küçük değerde düğmeler saydamlaşır.'), R('solak', 'Sağ sol yer değişsin', 'sw', null, 'Direksiyon sağa, pedallar sola geçer.'), ...(navigator.vibrate ? [R('titres', 'Dokununca titret', 'sw', null, '')] : []),
+      h('Düğmelerin yeri ve boyu'), el('div', { className: 'row' }, btn('Yerlerini düzenle', false, () => duzenle(true))), R('boy', 'Boyut', 60, 160, 5, '%', 'Bütün düğmeler. Tek tek büyütmek için Yerlerini düzenle.'), R('kenar', 'Kenar boşluğu', 0, 80, 2, 'px', 'Düğmeler ekran kenarından bu kadar içeride durur. Geri hareketi yanlışlıkla çalışıyorsa büyüt.'), R('say', 'Koyuluk', 10, 100, 5, '%', 'Küçük değerde düğmeler saydamlaşır.'), R('solak', 'Sağ sol yer değişsin', 'sw', null, 'Direksiyon sağa, pedallar sola geçer.'), ...(navigator.vibrate ? [R('titres', 'Dokununca titret', 'sw', null, '')] : []),
       h('Ekrandaki düğmeler'), sec('bar', BAR), el('div', { className: 'row', style: 'margin:4px 0' }, btn('El freni', A.hbG, () => { A.hbG = !A.hbG; MOB.hb = 0; uygula(); yaz(); yenile(); })), sec('ek', EK),
       h('Kamera ve menü'), R('sade', 'Sürerken sadeleş', 'sw', null, 'Sürerken menü ve kısayol simgeleri soluklaşır, araç durunca hız göstergesi kaybolur.'), R('kam', 'Kamera hassasiyeti', 0.2, 3, 0.1, '×', 'Parmakla döndürme hızı.'), R('kamT', 'Yukarı aşağı ters', 'sw', null, ''), R('mboy', 'Menü boyutu', 35, 70, 1, '%', 'Menünün ekranda kapladığı yer.'), R('msay', 'Menü saydamlığı', 0, 80, 5, '%', 'Arkasındaki görüntü ne kadar görünsün.')];
   };
-  D.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }); D.addEventListener('gesturestart', e => e.preventDefault());
+  D.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.id !== 'nCode') e.preventDefault(); }); D.addEventListener('gesturestart', e => e.preventDefault());
 
   /* ---------- açılış ---------- */
   const go = mk('button', { className: 'on', textContent: can && !app ? 'Tam ekran oyna' : 'Oyna', onclick: () => { start.close(); if (A.tur === 3) egimAc(); if (can && !app) goFull(); } });
