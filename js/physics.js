@@ -15,7 +15,7 @@ class Vehicle {
   constructor(setup, bodyDef, env) {
     this.env = env; this.body = bodyDef; this.P = setup;
     this.p = [0, 1, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0];
-    this.in = { thr: 0, brk: 0, hb: 0, steer: 0 }; this.steer = 0; this.gear = 1; this.limPhase = -1; this.beats = 0; this.we = 90; this.shiftT = 0; this.boost = 0;
+    this.in = { thr: 0, brk: 0, hb: 0, steer: 0 }; this.steer = 0; this.gear = 1; this.limPhase = -1; this.beats = 0; this.we = 90; this.shiftT = 0; this.shT = 0.3; this.gOld = 1; this.lock = 0; this.boost = 0;
     this.wh = [0, 1, 2, 3].map(i => ({ i, front: i < 2, side: i % 2 ? -1 : 1, s: 0, vs: 0, om: 0, ang: 0, dx: 0, dy: 0, sink: 0, N: 0, Fs: 0, Fd: 0, defl: 0, slip: 0, slipA: 0, on: false, mu: 0, surf: 0, bot: 0, prev: new Float32Array(NR * NS), tT: 20, bT: 20, dT: 20, kp: 1, sc: 0, F: [0, 0, 0], c: [0, 0, 0], hub: [0, 0, 0], a: [1, 0, 0], T: 0 }));
     this.near = []; this.hits = 0; this.t = 0; this.acc = [0, 0, 0]; this.gf = [0, 0, 0]; this.refresh();
   }
@@ -62,7 +62,7 @@ class Vehicle {
     this.q = mul(mul([0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], [Math.sin(-pit / 2), 0, 0, Math.cos(pit / 2)]), [0, 0, Math.sin(rol / 2), Math.cos(rol / 2)]); this.mat();
     const m = (H[0] + H[1] + H[2] + H[3]) / 4; let e = 0; H.forEach((h, i) => e = Math.max(e, h - m - (i < 2 ? 1 : -1) * Math.tan(pit) * P.wb / 2 - (i % 2 ? -1 : 1) * Math.tan(rol) * P.track / 2));
     this.p = [0, 0, 0]; const u = this.up(), d = P.R + Math.max(P.f.lift, P.r.lift) / 1000 + 0.02, r = this.pt([0, 0, 0]); this.p = [x + u[0] * d - r[0], m + e + u[1] * d - r[1], z + u[2] * d - r[2]];
-    this.lifts = this.ax.map(a => a.lift); for (const w of this.wh) { w.s = -(w.front ? P.f : P.r).lift / 1000; w.vs = w.om = w.dx = w.dy = w.sink = w.N = w.sc = 0; w.kp = 1; w.tT = w.bT = w.dT = 20; w.prev.fill(0); } this.limPhase = -1; this.beats = 0; this.we = 90; this.boost = 0; this.gear = 1; this.hold = 0;
+    this.lifts = this.ax.map(a => a.lift); for (const w of this.wh) { w.s = -(w.front ? P.f : P.r).lift / 1000; w.vs = w.om = w.dx = w.dy = w.sink = w.N = w.sc = 0; w.kp = 1; w.tT = w.bT = w.dT = 20; w.prev.fill(0); } this.limPhase = -1; this.beats = 0; this.we = 90; this.boost = 0; this.gear = this.gOld = 1; this.shiftT = this.lock = this.hold = 0;
   }
   carve() { // kare başına bir kez: tekerlerin geçtiği yeri zemine işle
     const T = this.env.world.terrain, P = this.P;
@@ -155,10 +155,12 @@ class Vehicle {
         const mk = mu * (0.8 + 0.2 * Math.exp(-slipV / 3.5)), Fm = mk * N; w.mu = mu;
         // fırça modeli: temas izinin elastik kayması. Dururken yay gibi tutar, araç yokuşta kaymaz.
         const rel = Math.min(0.9, Math.abs(roll) / A.sig * dt); w.dx += sx * dt - w.dx * rel; w.dy += vy * dt - w.dy * rel;
-        const cd = 0.5 * Math.sqrt(A.kt * P.mUns); const rolling = Math.min(1, Math.abs(roll) / 2), gam = clamp(nl * il, -0.35, 0.35); // kamber itişi: yatık teker yattığı yana çeker
+        const rolling = Math.min(1, Math.abs(roll) / 2), cd = 0.5 * Math.sqrt(A.kt * P.mUns) + (1 - rolling) * Math.min(0.35 * Math.sqrt(A.kt * this.M), 140 * P.mUns), // dönmeyen lastikte gövdeyi yanak ve takoz sürtünmesi durdurur
+           gam = clamp(nl * il, -0.35, 0.35); // kamber itişi: yatık teker yattığı yana çeker
         let ex = A.kt * w.dx + cd * sx, ey = A.kt * w.dy + cd * vy + 0.9 * N * gam * rolling, el = Math.hypot(ex, ey) || 1e-9;
-        const lim = 3 * Fm, kk = A.kt * Math.hypot(w.dx, w.dy); if (kk > lim) { w.dx *= lim / kk; w.dy *= lim / kk; }
-        const g = Fm * brush(el / Fm) / el; const Fx = -ex * g, Fy = -ey * g; w.Fx = Fx; w.Fy = Fy; w.use = Math.hypot(Fx, Fy) / Fm;
+        const lim = (1 + 2 * rolling) * Fm, kk = A.kt * Math.hypot(w.dx, w.dy); if (kk > lim) { w.dx *= lim / kk; w.dy *= lim / kk; }
+        // kilitli teker kayarken yalnızca tutabildiği kadar esner; fazlası durunca aracı geri fırlatırdı
+        const g = (rolling * Fm * brush(el / Fm) + (1 - rolling) * Math.min(el, Fm)) / el; const Fx = -ex * g, Fy = -ey * g; w.Fx = Fx; w.Fy = Fy; w.use = Math.hypot(Fx, Fy) / Fm;
         // yumuşak zeminde önündeki toprağı itme direnci
         const sr = 0.95 * Math.sqrt(w.sink * dTer / sd / (2 * P.R)), vh = Math.hypot(vx, 0.25), Fr = -sr * N * vx / vh;
         for (let i = 0; i < 3; i++) F[i] = n[i] * N + lon[i] * (Fx + Fr) + lat[i] * Fy;
@@ -215,10 +217,25 @@ class Vehicle {
     this.hits = hits;
   }
 
-  drive(dt) { // motor, tork konvertörü, vites, diferansiyeller, frenler: ardışık itki çözümü
-    const P = this.P, I = this.in, wh = this.wh, GEARS = [P.g1, P.g2, P.g3, P.g4, P.g5], ratio = (this.free ? 0 : this.gear > 0 ? GEARS[this.gear - 1] : this.gear < 0 ? -P.gr : 0) * P.final * (P.lowOn ? P.low : 1), Ie = 0.12 + P.tq * 0.0006;
+  // vites isteği; motoru azami devrin çok üstüne çıkaracak küçültmeyi ve hareket halinde ters yönü geri çevirir
+  shift(d) {
+    const P = this.P, g = clamp(this.gear + d, -1, 5), u = this.speed(); if (g === this.gear) return true; if (g && g * u < -1.5) return false;
+    if (g > 0 && d < 0) { const w = Math.abs(this.wh.reduce((a, h) => a + h.om, 0) / 4) * [P.g1, P.g2, P.g3, P.g4, P.g5][g - 1] * P.final * (P.lowOn ? P.low : 1) * 9.549; if (w > P.rpmMax * 1.12) return false; }
+    this.gear = g; return true;
+  }
+
+  drive(dt) { // motor, kavrama ya da tork konvertörü, vites, diferansiyeller, frenler: ardışık itki çözümü
+    const P = this.P, I = this.in, wh = this.wh, GEARS = [P.g1, P.g2, P.g3, P.g4, P.g5], ratio = (this.free ? 0 : this.gear > 0 ? GEARS[this.gear - 1] : this.gear < 0 ? -P.gr : 0) * P.final * (P.lowOn ? P.low : 1), Ie = 0.06 + P.tq * 0.0005;
     const rpm = this.we * 9.549, x = rpm / P.rpmMax, idle = 850; this.rpm = rpm; this.shiftT = Math.max(0, this.shiftT - dt);
-    let thr = this.shiftT > 0 ? 0 : I.thr; const limit = P.lim === false ? P.rpmMax : Math.min(P.rpmMax, P.cutRPM ?? P.rpmMax), hard = P.hard ?? 0, over = rpm / limit - 1;
+    const sh = [P.split / 2, P.split / 2, (1 - P.split) / 2, (1 - P.split) / 2], inW = sh.reduce((s, c, i) => s + c * wh[i].om, 0) * ratio, auto = P.autoG;
+    // vites değişimi: elle viteste debriyaj açılır, dişli geçer, debriyaj kaydırarak kavrar. Otomatikte tork tam kesilmeden yeni oran devri çeker.
+    if (this.gear !== this.gOld) { this.up_ = this.gear > this.gOld; this.shiftT = this.shT = Math.max(0.04, (P.shT ?? 0.3) * (this.gear && this.gOld ? 1 : 0.5)); this.gOld = this.gear; this.lock = 0; }
+    const q = this.shiftT > 0 ? 1 - this.shiftT / this.shT : 1, gap = inW - this.we;
+    let thr = I.thr; if (q < 1 && ratio) {
+      const blip = gap > 5 && !this.up_ ? clamp(gap / 40, 0, 1) * (0.45 + 0.55 * I.thr) : 0; // küçültürken ara gaz
+      if (auto) thr = this.up_ ? thr * (0.25 + 0.75 * Math.abs(2 * q - 1)) : Math.max(thr, blip); else thr = q < 0.12 ? thr * (1 - q / 0.12) : Math.max(blip, thr * clamp((q - 0.7) / 0.3, 0, 1));
+    }
+     const limit = P.lim === false ? P.rpmMax : Math.min(P.rpmMax, P.cutRPM ?? P.rpmMax), hard = P.hard ?? 0, over = rpm / limit - 1;
     let curve = clamp(0.62 + 1.55 * x - 1.45 * x * x, 0, 1.05);
     if (P.lim !== false) {
       if (!thr || over < -0.045) this.limPhase = -1;
@@ -227,16 +244,25 @@ class Vehicle {
       if (this.limPhase >= 0 && this.limPhase < 0.38) thr *= 1 - hard;
       curve *= clamp(1 - over * (limit < P.rpmMax ? 120 : 25), 0, 1);
     } else this.limPhase = -1;
-    this.boost += (thr * clamp((rpm - 1200) / 1400, 0, 1) - this.boost) * Math.min(1, dt / (thr > this.boost ? 0.55 : 0.2)); let Te = thr * P.tq * curve * (1 - 0.5 * P.turbo * (1 - this.boost)) - P.tq * P.ebrake * (0.25 + 0.75 * x) * (1 - thr) * clamp((rpm - idle) / 400, 0, 1); if (rpm < idle) Te += (idle - rpm) * 0.5;
-    const we0 = this.we; this.we = Math.max(20, this.we + Te / Ie * dt); this.load = thr;
-    const sh = [P.split / 2, P.split / 2, (1 - P.split) / 2, (1 - P.split) / 2], Iw = wh.map(w => this.ax[w.front ? 0 : 1].Iw);
+    this.boost += (thr * clamp((rpm - 1200) / 1400, 0, 1) - this.boost) * Math.min(1, dt / (thr > this.boost ? 0.55 : 0.2)); let Te = thr * P.tq * curve * (1 - 0.5 * P.turbo * (1 - this.boost)) - P.tq * (!ratio || q < 0.6 && !auto ? Math.max(0.34, P.ebrake) : P.ebrake) * (0.25 + 0.75 * x) * (1 - thr) * clamp((rpm - idle) / 400, 0, 1); if (rpm < idle) Te += (idle - rpm) * 0.5;
+    const we0 = this.we; this.we = Math.max(20, this.we + Te / Ie * dt); this.load = thr * (this.limPhase >= 0 && this.limPhase < 0.38 ? 0.3 : 1); this.drag = q < 1 || !ratio ? 0 : clamp(1 - thr * 4, 0, 1) * clamp((rpm - 1200) / 2500, 0, 1);
+    const Iw = wh.map(w => this.ax[w.front ? 0 : 1].Iw);
     for (const w of wh) { w.om += w.Mc / Iw[w.i] * dt; w.T = 0; }
     const imp = (i, J) => { wh[i].om += J / Iw[i]; wh[i].T += J / dt; };
     // sınırlı itkiler toplamı üzerinden (warm accumulator)
     let Jc = 0, Jf = 0, Jr = 0, Jm = 0; const Jb = [0, 0, 0, 0], Jl = [0, 0, 0, 0];
     const mean = (a, b) => (wh[a].om + wh[b].om) / 2, inG = sh.reduce((s, c, i) => s + c * wh[i].om, 0) * ratio, sr = clamp(inG / this.we, -1, 1);
-    const K = P.tq * 0.75 / (240 * 240), fwd = this.we > inG, capC = ratio && this.shiftT <= 0 ? (fwd ? (sr > 0.88 ? P.tq * 3 : K * this.we * this.we * clamp((rpm - idle - 40) / 350, 0, 1)) : P.tq * 1.2 * clamp((inG * 9.549 - idle * 0.9) / 400, 0, 1)) * dt : 0;
-    const mult = fwd ? 1 + 0.9 * clamp(1 - sr / 0.85, 0, 1) : 1; // konvertör tork çarpımı
+    const K = P.tq * 0.75 / (240 * 240), fwd = this.we > inG, sync = Ie * (this.syn = q < 0.45 ? Math.abs(this.we - inG) : this.syn || 0) / (0.35 * this.shT); let cap = 0;
+    if (ratio) if (auto) { // tork konvertörü: devir farkı kadar tork geçirir. Üst viteste sakin sürüşte kilitlenir.
+      this.lock = clamp(this.lock + (q === 1 && this.gear > 2 && sr > 0.8 && I.thr < 0.85 ? dt * 1.6 : -dt * 5), 0, 1);
+      cap = fwd ? K * this.we * this.we * clamp((rpm - idle - 40) / 350, 0, 1) * Math.min(1, (1 - sr) / 0.14) : P.tq * 0.9 * clamp((inG * 9.549 - idle * 0.9) / 400, 0, 1) * Math.min(1, (inG - this.we) / 12);
+      cap += this.lock * P.tq * 2.5; if (q < 1) cap = (this.up_ ? sync * 1.1 + P.tq * 0.35 : cap * 0.4) * clamp(q * 5, 0, 1);
+    } else if (q < 1) cap = q < 0.45 ? 0 : (sync + P.tq * 0.8) * clamp((q - 0.45) / 0.35, 0, 1);
+    else { // kuru debriyaj: kalkışta kaydırır, araç yürüyünce motoru tekere kilitler
+      const r = inG * 9.549; cap = P.tq * 2 * (fwd ? Math.max(clamp((rpm - idle - 80) / (1100 + 1700 * I.thr), 0, 1), clamp((r - 950) / 900, 0, 1)) : clamp((r - 750) / 350, 0, 1)); this.jaw = Math.min(1, (this.jaw ?? 1) + dt * 6);
+    }
+    if (q < 1) this.jaw = 0.75; if (!auto && q === 1) cap *= this.jaw; const capC = cap * dt;
+    const mult = auto && fwd && q === 1 ? 1 + 0.9 * clamp(1 - sr / 0.85, 0, 1) : 1; // konvertör tork çarpımı
     const kInv = 1 / Ie + mult * ratio * ratio * sh.reduce((s, c, i) => s + c * c / Iw[i], 0);
     const lk = l => l >= 0.99 ? 1e9 : l * l * (P.tq * P.final * (P.lowOn ? P.low : 1) * 2.2 + 300) * dt;
     const bT = wh.map(w => { let b = I.brk * P.brake * 2 * (w.front ? P.bias : 1 - P.bias) * (1 - 0.6 * clamp((w.bT - 350) / 350, 0, 1)); if (P.abs && w.on && I.brk > 0 && Math.abs(this.speed()) > 1.5 && w.slip * Math.sign(this.speed()) < -Math.max(0.6, 0.22 * Math.abs(this.speed()))) b *= 0.12; if (!w.front) b = Math.max(b, I.hb * Math.max(P.brake * 1.6, this.M * 5 * P.R)); return b * dt; });
@@ -257,7 +283,7 @@ class Vehicle {
     if (P.autoG && this.gear > 0 && this.shiftT <= 0) {
       const v = Math.abs(sh.reduce((s, c, i) => s + c * wh[i].om, 0)), rAt = g => v * GEARS[g - 1] * P.final * (P.lowOn ? P.low : 1) * 9.549, slipk = wh.some(w => Math.abs(w.slip) > 3);
       const upR = limit * (0.45 + 0.45 * I.thr), dn = limit * (0.22 + 0.25 * I.thr); this.hold = (this.hold || 0) - dt;
-      if (this.hold <= 0) { if (this.gear < 5 && rAt(this.gear) > upR && !slipk) { this.gear++; this.shiftT = 0.18; this.hold = 0.7; } else if (this.gear > 1 && rAt(this.gear) < dn && rAt(this.gear - 1) < upR * 0.92) { this.gear--; this.shiftT = 0.12; this.hold = 0.5; } }
+      if (this.hold <= 0) { if (this.gear < 5 && rAt(this.gear) > upR && !slipk) { this.gear++; this.hold = 0.5 + (P.shT ?? 0.3); } else if (this.gear > 1 && rAt(this.gear) < dn && rAt(this.gear - 1) < upR * 0.92) { this.gear--; this.hold = 0.3 + (P.shT ?? 0.3); } }
     }
   }
 
@@ -284,16 +310,17 @@ class Vehicle {
     // süspansiyon kuvvetleri
     for (let e = 0; e < 2; e++) {
       const A = this.ax[e], a = e ? P.r : P.f, L = this.wh[e * 2], R = this.wh[e * 2 + 1], LF = this.lifts[e] += clamp(A.lift - this.lifts[e], -0.22 * dt, 0.22 * dt), bL = Math.max(0.03, A.bump + Math.min(0, LF)), h = (L.s + R.s) / 2, d = (L.s - R.s) / 2, vh = (L.vs + R.vs) / 2, vd = (L.vs - R.vs) / 2;
-      const one = (w, s, v) => {
+      const rd = a.type ? Math.min(1, A.r + 0.25) : 1; // amortisör yaydan dışarıda durur, yatmayı daha iyi söndürür
+      const one = (w, s, v, u) => {
         const x = s + LF, base = P.autoH ? A.W0 : A.k * A.pre; let Fs = Math.max(0, base + A.k * x * (1 + a.prog * Math.max(0, x) / A.bump));
-        const c = v > 0 ? a.cb : a.cr, av = Math.abs(v), kn = 0.4; let Fd = Math.sign(v) * c * (av < kn ? av : kn + (av - kn) * a.knee) * (1 - 0.4 * clamp((w.dT - 70) / 130, 0, 1)) + a.fric * Math.tanh(v / Math.max(0.02, a.fric * dt * 2 / P.mUns)); // ısınan yağ incelir; yaprak yay sürtünür
+        const fr = a.fric + 0.02 * A.W0, c = u > 0 ? a.cb : a.cr, av = Math.abs(u), kn = 0.4; let Fd = Math.sign(u) * c * ((av < kn ? av : kn + (av - kn) * a.knee) + 0.05 * Math.tanh(av / 0.1)) * (1 - 0.4 * clamp((w.dT - 70) / 130, 0, 1)) + fr * Math.tanh(u / Math.max(0.02, fr * dt * 2 / P.mUns)); // ısınan yağ incelir; yaprak yay sürtünür
         const bs = bL * 0.75, over = x - bs; // yükseltince yolun tamamı yukarı kayar
          let Fb = 0; if (over > 0) { const y = over / (bL * 0.25); Fb = A.bs * over * (0.4 + y * y) + 1500 * Math.max(0, v); } if (x > bL) Fb += 900000 * (x - bL) + 6000 * Math.max(0, v);
         const dr = -A.droop - x; if (dr > -0.02) Fb -= 260000 * (dr + 0.02) - 3000 * Math.min(0, v); // sarkma kayışı
-        w.Fs = Fs; w.Fd = Fd; w.lim = x > bL * 0.97 ? 1 : dr > 0 ? -1 : 0; return Fs + Fd + Fb;
+        w.Fs = Fs; w.Fd = Fd; w.lim = x > bL * 0.97 ? 1 : dr > 0 ? -1 : 0; return Fs + Fb;
       };
-      const fl = one(L, h + A.r * d, vh + A.r * vd), fr = one(R, h - A.r * d, vh - A.r * vd), arb = A.arb * d * 2;
-      L.S = (fl * (1 + A.r) + fr * (1 - A.r)) / 2 + arb; R.S = (fr * (1 + A.r) + fl * (1 - A.r)) / 2 - arb;
+      const fl = one(L, h + A.r * d, vh + A.r * vd, vh + rd * vd), fr = one(R, h - A.r * d, vh - A.r * vd, vh - rd * vd), arb = A.arb * d * 2 + (L.Fd - R.Fd) * rd / 2, D = (L.Fd + R.Fd) / 2;
+      L.S = (fl * (1 + A.r) + fr * (1 - A.r)) / 2 + D + arb; R.S = (fr * (1 + A.r) + fl * (1 - A.r)) / 2 + D - arb;
     }
     // yerçekimi ve hava
     this.Fo[1] -= this.M * g; const rho = 0.6 * P.drag, wd = this.env.wind, va = [this.v[0] - wd[0], this.v[1], this.v[2] - wd[1]], V = Math.hypot(...va), side = dot(va, left) * 1.3; // yandan esen rüzgâr daha geniş yüzeye çarpar
