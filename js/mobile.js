@@ -1,13 +1,15 @@
-// Telefon ve tablet: dokunmatik sürüş, ayarlanabilir kontroller, tam ekran, arabayı gösteren yan menü. Denemek için adrese ?mobil=1 ekle.
+// Telefon ve tablet: dokunmatik sürüş, ayarlanabilir kontroller, tam ekran, arabayı gösteren yan menü. Denemek için adrese ?mobil=1 ekle, bilgisayar sürümü için ?mobil=0.
 (() => {
-  const on = /[?&]mobil=1/.test(location.search) || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches);
+  // Kalemli ve bazı başka telefonlar hassas imleç de bildirir, bu yüzden yalnız imlece bakılmaz. "Masaüstü sitesi" istense de küçük dokunmatik ekran telefondur. ?mobil=0 ve 1 elle seçer.
+  const telefon = () => { const n = navigator, u = n.userAgent, t = n.maxTouchPoints || 0, m = q => matchMedia(q).matches; return !!n.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(u) || (/Macintosh/.test(u) && t > 1) || (t > 0 && Math.min(screen.width, screen.height) <= 600) || (m('(pointer:coarse)') && !m('(any-pointer:fine)')); };
+  const elle = /[?&]mobil=([01])/.exec(location.search), on = elle ? elle[1] === '1' : telefon();
   const $ = id => document.getElementById(id), D = document, H = D.documentElement, W = D.body, cl = (x, a, b) => Math.max(a, Math.min(b, x));
   const MOB = window.MOB = { on, w: 0, s: 0, hb: 0, cur: 0, kam: 1, menu: false, bos: true, tabs: [['oyun', 'Menü'], ['surus', 'Hız ve çekiş'], ['dok', 'Kontroller']] }; if (!on) return;
   W.classList.add('mob'); Object.assign(QUAL.oto, { pr: 1.25, sh: 1024, grass: 0.45 }); // telefonda hafif başla
   const { mk, b, sim, ib, kb } = UI;
   // geri alınamayan işler basılı tutunca olur
   const tut = (e, f) => { let z, id = null; const bit = v => { if (v.pointerId !== id) return; id = null; if (!z) return; clearTimeout(z); z = 0; e.classList.remove('tutuyor'); G().toast('Başa dönmek için basılı tut'); }; e.onclick = null; e.classList.add('uzun'); e.onpointerdown = v => { if (id !== null) return; id = v.pointerId; v.preventDefault(); e.classList.add('tutuyor'); z = setTimeout(() => { z = 0; e.classList.remove('tutuyor'); navigator.vibrate?.(15); f(); }, 700); }; e.onpointerup = e.onpointercancel = e.onpointerleave = e.onlostpointercapture = bit; return e; };
-  const G = () => window.oyun, full = () => D.fullscreenElement || D.webkitFullscreenElement, can = !!(H.requestFullscreen || H.webkitRequestFullscreen), app = navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;
+  const G = () => window.oyun, full = () => D.fullscreenElement || D.webkitFullscreenElement, can = !!(H.requestFullscreen || H.webkitRequestFullscreen), app = navigator.standalone || / YaylanApp\//.test(navigator.userAgent) || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;
   async function goFull() { try { if (!full()) await (H.requestFullscreen ? H.requestFullscreen({ navigationUI: 'hide' }) : H.webkitRequestFullscreen()); } catch { return; } try { await screen.orientation.lock('landscape'); } catch { } }
   const toggleFull = () => { if (full()) (D.exitFullscreen || D.webkitExitFullscreen).call(D); else if (can) goFull(); else start.showModal(); };
 
