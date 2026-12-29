@@ -81,6 +81,10 @@ class Vehicle {
     const u = this.speed(); if (Math.abs(u) < 2) return 0; const f = this.inv(this.v), slip = u > 0 ? Math.atan2(f[0], f[2]) : 0;
     return clamp((slip - 0.5 * dot(this.w, this.up()) * Math.sign(u)) * clamp((Math.abs(u) - 2) / 4, 0, 1), -0.6, 0.6) / Math.max(0.05, this.steerLim());
   }
+  // el freni kolu (0-1) çekilirken zaman alır, bırakınca hemen iner
+  hbKol(dt) { const h = clamp(this.in.hb, 0, 1), k = this.hbL ?? h; return this.hbL = h > k ? Math.min(h, k + dt / Math.max(0.05, this.P.hbS)) : Math.max(h, k - dt / 0.1); }
+  // teker başına tork, 1× güçte ağırlığın yaklaşık yarısı kadar tutma kuvveti: kuru zeminde yaklaşık %50 eğim
+  hbGuc() { const k = clamp(((this.hbL || 0) - 0.12) / 0.88, 0, 1); return k * (0.35 + 0.65 * k) * this.P.hbG * this.M * 9.81 * 0.5 * this.P.R / 2; }
   speed() { const f = this.dir([0, 0, 1]); return dot(this.v, f); }
   up() { return this.dir([0, 1, 0]); }
 
@@ -283,11 +287,15 @@ class Vehicle {
     else { // kuru debriyaj: kalkışta kaydırır, araç yürüyünce motoru tekere kilitler
       const r = inG * 9.549; cap = P.tq * 2 * (fwd ? Math.max(clamp((rpm - idle - 80) / (1100 + 1700 * I.thr), 0, 1), clamp((r - 950) / 900, 0, 1)) : clamp((r - 750) / 350, 0, 1)); this.jaw = Math.min(1, (this.jaw ?? 1) + dt * 6);
     }
+    const hbK = this.hbKol(dt); if (hbK > 0.25 && P.split < 1) { this.lock = 0; if (!auto) cap *= clamp(1 - (hbK - 0.25) * 4, 0, 1); } // arkası çeken araçta kol çekilince debriyaja da basılır
     if (q < 1) this.jaw = 0.75; if (!auto && q === 1) cap *= this.jaw; const capC = cap * dt;
     const mult = auto && fwd && q === 1 ? 1 + 0.9 * clamp(1 - sr / 0.85, 0, 1) : 1; // konvertör tork çarpımı
     const kInv = 1 / Ie + mult * ratio * ratio * sh.reduce((s, c, i) => s + c * c / Iw[i], 0);
     const lk = l => l >= 0.99 ? 1e9 : l * l * (P.tq * P.final * (P.lowOn ? P.low : 1) * 2.2 + 300) * dt;
-    const bT = wh.map(w => { let b = I.brk * P.brake * 2 * (w.front ? P.bias : 1 - P.bias) * (1 - 0.6 * clamp((w.bT - 350) / 350, 0, 1)); if (P.abs && w.on && I.brk > 0 && Math.abs(this.speed()) > 1.5 && w.slip * Math.sign(this.speed()) < -Math.max(0.6, 0.22 * Math.abs(this.speed()))) b *= 0.12; if (!w.front) b = Math.max(b, I.hb * Math.max(P.brake * 1.6, this.M * 5 * P.R)); return b * dt; });
+    // El freni: kol tel ile yalnızca arka balataları sıkar. İlk %12 boşluk, sonrası telin esnemesiyle artan kuvvet; denge çubuğu iki yana eşit verir, ABS karışmaz.
+    // Duran teker kayan tekerden biraz iyi tutar. Orta kilit açıksa fren, aktarma üzerinden önü de tutar.
+    const hbT = this.hbGuc();
+    const bT = wh.map(w => { let b = I.brk * P.brake * 2 * (w.front ? P.bias : 1 - P.bias) * (1 - 0.6 * clamp((w.bT - 350) / 350, 0, 1)); if (P.abs && w.on && I.brk > 0 && Math.abs(this.speed()) > 1.5 && w.slip * Math.sign(this.speed()) < -Math.max(0.6, 0.22 * Math.abs(this.speed()))) b *= 0.12; if (!w.front) b = Math.max(b, hbT * (1 - 0.5 * clamp((w.bT - 350) / 350, 0, 1)) * (Math.abs(w.om) < 0.3 ? 1.15 : 1)); return b * dt; });
     for (let it = 0; it < 8; it++) {
       if (capC) { const rel = this.we - sh.reduce((s, c, i) => s + c * wh[i].om, 0) * ratio; let J = rel / kInv, n = clamp(Jc + J, -capC, capC); J = n - Jc; Jc = n; this.we -= J / Ie; for (let i = 0; i < 4; i++) if (sh[i]) imp(i, J * ratio * sh[i] * mult); }
       const lock = (a, b, cap, acc) => { let J = (wh[b].om - wh[a].om) / (1 / Iw[a] + 1 / Iw[b]), n = clamp(acc + J, -cap, cap); J = n - acc; imp(a, J); imp(b, -J); return n; };

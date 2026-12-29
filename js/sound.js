@@ -9,9 +9,10 @@ const ITEMS = [
   ['Motora uyum', [['link', 'Motor gücüne uysun', 'sw', null, 'Açıkken Motor sekmesinde torku artırınca ses de kalınlaşır, azaltınca incelir.']]],
   ['Çatarapatara', [['pop', 'Sıklık', 0, 100, 1, '%', 'Gazdan çekince, vites atınca ve devir kesicide egzozdan çıkan patlamalar.'], ['popV', 'Şiddet', 0, 100, 1, '%', ''], ['popB', 'Tokluk', 0, 100, 1, '%', 'Düşük değer çıtırtı, yüksek değer top gibi gümleme.'], ['popT', 'Süre', 0.2, 4, 0.1, 's', 'Gazı bıraktıktan sonra ne kadar sürsün.'], ['flame', 'Egzoz alevi', 'sw', null, 'Patlamalarda egzozdan alev çıksın.']]],
   ['Turbo', [['turbo', 'Islık', 0, 100, 1, '%', 'Gaz verdikçe yükselen turbo ıslığı. Motor sekmesindeki turbo büyüdükçe artar.'], ['bov', 'Boşaltma', 0, 100, 1, '%', 'Gazdan çekince duyulan hava boşalması.']]],
-  ['Çevre', [['tyre', 'Lastik', 0, 100, 1, '%', ''], ['wind', 'Rüzgâr', 0, 100, 1, '%', ''], ['hit', 'Çarpma', 0, 100, 1, '%', ''], ['winch', 'Vinç', 0, 100, 1, '%', '']]]];
-const BASE = { cyl: 4, eng: 70, pitch: 1, bass: 50, rough: 30, open: 35, dist: 20, intake: 35, load: 65, box: 40, pop: 0, popV: 60, popB: 40, popT: 1.2, flame: true, link: true, turbo: 45, bov: 45, tyre: 55, wind: 40, hit: 65, winch: 50 };
-const CAR = { klasik: { rough: 40, bass: 55 }, crawler: { cyl: 8, bass: 70, open: 55, rough: 45 }, trophy: { cyl: 8, open: 85, dist: 40, pop: 35, pitch: 1.1 }, kasa: { cyl: 4, pitch: 0.8, rough: 65, bass: 65, dist: 45, turbo: 35, bov: 30 }, kutu: { open: 42, pitch: 1.05 }, tofas: { open: 72, bass: 62, dist: 35, pop: 65, popV: 70 }, broadway: { open: 26, rough: 22 }, toros: { open: 34, rough: 48, bass: 42, pitch: 0.94 }, buggy: { open: 80, rough: 55, dist: 40, pop: 40, popB: 25 }, canavar: { cyl: 8, open: 100, bass: 88, dist: 55, pitch: 0.85, rough: 50, pop: 50, popV: 85, popB: 75 }, konfor: { cyl: 8, open: 16, bass: 60, rough: 18 } };
+  ['Çevre', [['tyre', 'Lastik', 0, 100, 1, '%', ''], ['wind', 'Rüzgâr', 0, 100, 1, '%', ''], ['hit', 'Çarpma', 0, 100, 1, '%', ''], ['winch', 'Vinç', 0, 100, 1, '%', '']]],
+  ['Korna ve sinyal', [['horn', 'Korna', 0, 100, 1, '%', ''], ['hornT', 'Korna tonu', 0.5, 2, 0.01, '×', 'Düşük değer kamyon gibi kalın, yüksek değer ince.'], ['tick', 'Sinyal tıkırtısı', 0, 100, 1, '%', '']]]];
+const BASE = { cyl: 4, eng: 70, pitch: 1, bass: 50, rough: 30, open: 35, dist: 20, intake: 35, load: 65, box: 40, pop: 0, popV: 60, popB: 40, popT: 1.2, flame: true, link: true, turbo: 45, bov: 45, tyre: 55, wind: 40, hit: 65, winch: 50, horn: 70, hornT: 1, tick: 45 };
+const CAR = { klasik: { rough: 40, bass: 55 }, crawler: { cyl: 8, bass: 70, open: 55, rough: 45 }, trophy: { hornT: 0.85, cyl: 8, open: 85, dist: 40, pop: 35, pitch: 1.1 }, kasa: { cyl: 4, pitch: 0.8, rough: 65, bass: 65, dist: 45, turbo: 35, bov: 30 }, kutu: { open: 42, pitch: 1.05 }, tofas: { open: 72, bass: 62, dist: 35, pop: 65, popV: 70 }, broadway: { open: 26, rough: 22 }, toros: { open: 34, rough: 48, bass: 42, pitch: 0.94 }, buggy: { hornT: 1.3, open: 80, rough: 55, dist: 40, pop: 40, popB: 25 }, canavar: { hornT: 0.6, cyl: 8, open: 100, bass: 88, dist: 55, pitch: 0.85, rough: 50, pop: 50, popV: 85, popB: 75 }, konfor: { hornT: 0.9, cyl: 8, open: 16, bass: 60, rough: 18 } };
 const TQ = Object.fromEntries(Object.keys(CARS).map(id => [id, makeSetup(id).tq]));
 const PRE = [['Fabrika', null], ['Spor egzoz', { open: 75, dist: 35, bass: 60, pop: 30, popV: 55, popB: 35, popT: 0.9 }], ['Çatarapatara', { open: 92, dist: 45, bass: 60, pop: 95, popV: 90, popB: 50, popT: 2.4, flame: true }], ['V8', { cyl: 8, open: 70, bass: 80, rough: 42, pitch: 0.9, dist: 30 }], ['Dizel turbo', { cyl: 4, pitch: 0.78, rough: 70, bass: 70, open: 40, dist: 50, turbo: 60, bov: 60, pop: 0 }], ['Yarış', { cyl: 6, pitch: 1.35, open: 100, bass: 35, rough: 10, dist: 45, intake: 70, pop: 60, popV: 75, popB: 25, popT: 0.8 }], ['Sessiz', { open: 5, dist: 0, intake: 10, pop: 0, turbo: 0, bov: 0, eng: 45 }]];
 const LIM = {}; for (const [, L] of ITEMS) for (const i of L) LIM[i[0]] = i;
@@ -22,13 +23,26 @@ const S = () => G.car.ses;
 
 /* ---------- ses üretimi ---------- */
 let ac = null, out, noise, pops, amb, wn, vis = true; const voices = new Map();
+// iPhone: ses yalnızca parmak kalkınca (touchend, click) açılabilir ve arama gibi kesintiden sonra yeniden açılması gerekir.
+// Sessize alma anahtarı da web sesini kısar; oturum türü 'playback' olunca oyun sesi yine duyulur. Eski iOS'ta aynı işi sessiz bir ses öğesi yapar.
+let sus = null, acildi = false;
+function uyan() {
+  if (!ac || !O.ses || !vis) return; if (!acildi) { acildi = true; const b = ac.createBufferSource(); b.buffer = ac.createBuffer(1, 1, 22050); b.connect(ac.destination); b.start(0); }
+  if (ac.state !== 'running') { acildi = false; ac.resume().catch(() => { }); } if (sus?.paused) sus.play().catch(() => { });
+}
+function oturum() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch { }
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;
+  const n = 4000, d = new Uint8Array(44 + n).fill(128), v = new DataView(d.buffer), y = (p, s) => { for (let i = 0; i < s.length; i++) d[p + i] = s.charCodeAt(i); }; y(0, 'RIFF'); v.setUint32(4, 36 + n, true); y(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); y(36, 'data'); v.setUint32(40, n, true);
+  sus = new Audio(URL.createObjectURL(new Blob([d], { type: 'audio/wav' }))); sus.loop = true; sus.setAttribute('playsinline', '');
+}
 function boot() {
-  if (ac || !O.ses) { if (ac && O.ses && vis && ac.state === 'suspended') ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A({ latencyHint: 'interactive' }); } catch { return; }
+  if (ac || !O.ses) { uyan(); return; } oturum(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A({ latencyHint: 'interactive' }); } catch { return; }
   out = ac.createGain(); out.gain.value = 0; const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 6; c.attack.value = 0.004; out.connect(c); c.connect(ac.destination);
   noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   pops = [0, 1, 2, 3, 4, 5].map(k => { const n = Math.round(ac.sampleRate * 0.16), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), f = 95 + k * 22; let lp = 0; for (let i = 0; i < n; i++) { const t = i / ac.sampleRate, w = Math.random() * 2 - 1; lp += (w - lp) * 0.35; d[i] = Math.min(1, t * 2500) * (lp * 1.5 * Math.exp(-t * (70 + k * 9)) + w * 0.5 * Math.exp(-t * 330) + Math.sin(6.283 * f * t * (1 - t * 1.8)) * 0.9 * Math.exp(-t * 34)); } return b; });
   const N = (type, f, q) => { const s = ac.createBufferSource(), F = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(out); s.start(0, Math.random()); return { F, g, s }; };
-  amb = { roll: N('lowpass', 260, 0.5), skid: N('bandpass', 950, 2.2), wind: N('bandpass', 600, 0.6) }; { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); o.start(); o2.start(); wn = { o, o2, g }; }
+  amb = { roll: N('lowpass', 260, 0.5), skid: N('bandpass', 950, 2.2), wind: N('bandpass', 600, 0.6) }; { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); o.start(); o2.start(); wn = { o, o2, g }; } uyan();
 }
 const RPM0 = 3000, CYC = 8;
 function pulses(s) { // 3000 devirde sekiz motor çevrimi: her silindir atışı bir basınç darbesi
@@ -44,7 +58,7 @@ class Voice {
     this.ws.connect(this.lo); this.lo.connect(this.res); this.res.connect(this.lp); this.lp.connect(this.eg); this.gate = g(); this.eg.connect(this.gate); this.gate.connect(this.bus); this.bp.connect(this.ig); this.ig.connect(this.gate); this.bus.connect(this.far); this.far.connect(this.pan); this.pan.connect(out); this.tu = ac.createOscillator(); this.tu.type = 'sine'; this.tg = g(); this.tg.gain.value = 0; this.tu.connect(this.tg); this.tg.connect(this.bus); this.tu.start(); this.ld = this.pl = 0; this.pe = 0; this.rpm = 850; this.nx = 0; this.gear = 1; this.n = 0; this.cut = 0; this.tw = ac.createOscillator(); this.tw.type = 'triangle'; this.wg = g(); this.wg.gain.value = 0; this.tw.connect(this.wg); this.wg.connect(this.bus); this.tw.start();
   }
   build(s) { const old = this.src; this.src = ac.createBufferSource(); this.src.buffer = pulses(s); this.src.loop = true; this.src.playbackRate.value = this.rpm / RPM0; this.src.connect(this.ws); this.src.connect(this.bp); this.src.start(); if (old) { old.stop(); old.disconnect(); } this.ws.curve = curve(s.dist / 100); this.key = s.cyl + '|' + s.rough + '|' + s.dist; }
-  stop() { try { this.src?.stop(); this.tu.stop(); this.tw.stop(); } catch { } this.pan.disconnect(); }
+  stop() { this.korna(false); try { this.src?.stop(); this.tu.stop(); this.tw.stop(); } catch { } this.pan.disconnect(); }
   est(v) { // uzak aracın devri pakette yok: teker hızından ve gazdan bulunur
     const P = v.P, w = v.wh.reduce((a, x) => a + Math.abs(x.om), 0) / 4, Q = [P.g1, P.g2, P.g3, P.g4, P.g5].map(g => w * g * P.final * (P.lowOn ? P.low : 1) * 9.549), up = P.rpmMax * (0.45 + 0.42 * v.in.thr); let g = Q.findIndex(q => q < up); if (g < 0) g = 4; if (g + 1 !== this.gear && this.n++ > 14) { this.gear = g + 1; this.n = 0; this.cut = 0.25; } return clamp(Math.max(900 + v.in.thr * 1300, Q[this.gear - 1]), 850, P.rpmMax * 1.02);
   }
@@ -71,6 +85,7 @@ class Voice {
     if (this.pd > 0.45 && thr < 0.12 && x > 0.36) { if (this.pe <= 0) { this.pe = s.popT * (0.5 + x * 0.6); if (tw && s.bov && b > 0.35) this.blow(tw * s.bov / 100 * b); } this.pd = 0; } if (thr > 0.25) this.pe = 0;
     if ((v.shiftT || 0) > this.pl && thr > 0.5 && s.pop && Math.random() < 0.35 + s.pop / 140) for (let i = 0; i < 1 + s.pop / 34; i++) this.pop(s, i * 0.045 + Math.random() * 0.03, 0.8); if ((v.shiftT || 0) > this.pl && !P.autoG && s.box) { this.clunk(s, 0.02, 0.5); this.clunk(s, (v.shT || 0.3) * 0.45, 1); } this.pl = v.shiftT || 0;
     { const u = Math.abs(v.speed()), g = v.gear, whine = P.autoG || !g ? 0 : g < 0 ? 1 : 0.3 / g; set(this.tw.frequency, 60 + u * (g < 0 ? 95 : 60)); set(this.wg.gain, s.box / 100 * 0.05 * whine * Math.min(1, u / 4) * (0.4 + 0.6 * Math.max(this.ld, drag))); }
+    this.korna(!!v.isik?.korna && s.horn > 0 && v.p[1] > -100, s);
     let rate = 0; if (s.pop) { if (this.pe > 0) { this.pe -= dt; rate = s.pop / 100 * 26 * (0.35 + 0.65 * Math.min(1, this.pe * 1.5)) * clamp((x - 0.2) * 3, 0, 1); } } this.nx -= rate * dt; if (rate) while (this.nx < 0) { this.nx += -Math.log(1 - Math.random() * 0.98); this.pop(s, Math.random() * dt, 0.45 + Math.random() * 0.55); }
   }
   pop(s, dl, a) {
@@ -78,10 +93,16 @@ class Voice {
     if (s.flame && (big || Math.random() < 0.3)) setTimeout(() => flame(this.v, (big ? 1.25 : 0.7) * (0.5 + s.popV / 140)), dl * 1000);
   }
   clunk(s, dl, a) { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + dl; n.buffer = pops[3 + Math.floor(Math.random() * 3)]; n.playbackRate.value = 1.5 + Math.random() * 0.4; f.type = 'bandpass'; f.frequency.value = 520 + a * 380; f.Q.value = 1.1; g.gain.value = s.box / 100 * a * 0.55 * this.near; n.connect(f); f.connect(g); g.connect(this.far); n.start(t); }
+  korna(ac_, s) { // iki tonlu elektrikli korna: diyafram tiz harmonikleri öne çıkarır
+    const t = ac.currentTime; if (ac_ && !this.kn) { const g = ac.createGain(), f = ac.createBiquadFilter(), h = ac.createBiquadFilter(), k = s.hornT; f.type = 'peaking'; f.frequency.value = 2100 * k; f.Q.value = 0.9; f.gain.value = 9; h.type = 'lowpass'; h.frequency.value = 5200; g.gain.value = 0; const o = [415, 520].map(q => { const x = ac.createOscillator(); x.type = 'sawtooth'; x.frequency.setValueAtTime(q * k * 0.94, t); x.frequency.exponentialRampToValueAtTime(q * k, t + 0.05); x.connect(f); x.start(); return x; }); f.connect(h); h.connect(g); g.connect(this.far); this.kn = { o, g }; }
+    if (!this.kn) return; const K = this.kn; if (ac_) K.g.gain.setTargetAtTime(s.horn / 100 * 0.2 * this.near, t, 0.012); else { K.g.gain.setTargetAtTime(0, t, 0.02); for (const x of K.o) x.stop(t + 0.15); setTimeout(() => K.g.disconnect(), 400); this.kn = null; }
+  }
   blow(a) { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; n.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(1100, t + 0.38); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * 0.5 * this.near, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.42); n.connect(f); f.connect(g); g.connect(this.far); n.start(t, Math.random()); n.stop(t + 0.45); }
 }
 let npop = 0;
 function hit(a) { if (!ac || !O.ses) return; const s = S(), k = clamp(a, 0, 1), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; n.buffer = pops[Math.floor(Math.random() * 3)]; n.playbackRate.value = 0.4 + Math.random() * 0.25; f.type = 'lowpass'; f.frequency.value = 700 + 3500 * k; g.gain.value = s.hit / 100 * (0.35 + k * 1.3); n.connect(f); f.connect(g); g.connect(out); n.start(t); const c = ac.createBufferSource(), h = ac.createBiquadFilter(), q = ac.createGain(); c.buffer = noise; h.type = 'bandpass'; h.frequency.value = 1500 + Math.random() * 1400; h.Q.value = 3; q.gain.setValueAtTime(s.hit / 100 * k * 0.5, t); q.gain.exponentialRampToValueAtTime(0.0005, t + 0.12 + k * 0.3); c.connect(h); h.connect(q); q.connect(out); c.start(t, Math.random()); c.stop(t + 0.5); }
+
+function tik(a) { if (!ac || !O.ses) return; const s = S(), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = pops[a ? 5 : 4]; n.playbackRate.value = a ? 3.2 : 2.5; f.type = 'bandpass'; f.frequency.value = a ? 2600 : 1900; f.Q.value = 2; g.gain.value = s.tick / 100 * 0.5; n.connect(f); f.connect(g); g.connect(out); n.start(); }
 
 /* ---------- egzoz alevi ---------- */
 const FL = []; let fi = 0;
@@ -94,7 +115,7 @@ function flames(dt) { for (const f of FL) { f.l -= dt; const on = f.l > 0; f.G.v
 /* ---------- her kare ---------- */
 let dv = 0, dc = null, gv = 0;
 function step(dt, paused) {
-  flames(paused ? 0 : dt); if (!ac) return; const t = ac.currentTime, on = O.ses && !paused && vis; out.gain.setTargetAtTime(on ? (O.sesV / 100) ** 1.5 * 1.5 : 0, t, 0.06); if (!on) return;
+  flames(paused ? 0 : dt); if (!ac) return; const t = ac.currentTime, on = O.ses && !paused && vis; out.gain.setTargetAtTime(on ? (O.sesV / 100) ** 1.5 * 1.5 * (window.KONUS?.kis() ?? 1) : 0, t, 0.06); if (!on) return;
   const L = [...sim.cars, ...(sim.ghosts || [])]; for (const [v, o] of voices) if (!L.includes(v)) { o.stop(); voices.delete(v); } for (const v of L) { let o = voices.get(v); if (!o) { voices.set(v, o = new Voice(v)); } o.step(dt, v === G.car); }
   const c = G.car, s = c.ses, sp = Math.hypot(...c.v); let sk = 0, hard = 0, on_ = 0; for (const w of c.wh) if (w.on) { on_ += 0.25; sk += Math.max(0, w.sv - 0.9) / 4; hard += [0.3, 0.15, 0.1, 0.15, 0.1, 0.25, 0.7, 1][w.surf] / 4; }
   const T = s.tyre / 100, set = (p, x) => p.setTargetAtTime(x, t, 0.06); set(amb.roll.g.gain, T * on_ * Math.min(0.5, sp * 0.02 + sk * 0.05)); set(amb.roll.F.frequency, 160 + sp * 22 + hard * 260); set(amb.skid.g.gain, T * Math.min(0.32, sk * 0.09) * (0.3 + hard)); set(amb.skid.F.frequency, 480 + hard * 560 + Math.min(sk, 6) * 30); set(amb.wind.g.gain, s.wind / 100 * Math.min(0.4, (sp / 42) ** 2)); set(amb.wind.F.frequency, 350 + sp * 18);
@@ -107,13 +128,13 @@ function toggle() { O.ses = !O.ses; if (O.ses) boot(); toast('Ses ' + (O.ses ? '
 const keep = () => { store.set('ses.' + O.car, S()); G.save(); };
 const wide = e => { e.classList.add('w'); return e; };
 function rows(row) {
-  const s = S(), o = [], h = t => el('h3', { textContent: t }); o.push(row(['ses', 'Ses', 'sw', null, 'M tuşu da açıp kapatır.'], () => O.ses, v => { O.ses = v; if (v) boot(); G.save(); }), row(['sesV', 'Genel ses', 0, 100, 1, '%', 'Bütün araçlarda geçerlidir. Aşağıdaki ayarlar yalnızca bu araç için saklanır.'], () => O.sesV, v => { O.sesV = v; G.save(); }));
+  const s = S(), o = [], h = t => el('h3', { textContent: t }); o.push(row(['ses', 'Ses', 'sw', null, 'M tuşu da açıp kapatır.'], () => O.ses, v => { O.ses = v; if (v) boot(); G.save(); }), row(['sesV', 'Genel ses', 0, 100, 1, '%', 'Bütün araçlarda geçerlidir. Aşağıdaki ayarlar yalnızca bu araç için saklanır.'], () => O.sesV, v => { O.sesV = v; G.save(); }), row(['vses', 'Arkadaşların sesi', 0, 100, 1, '%', 'Odadaki sesli sohbet. iPhone’da yalnızca kapatılabilir, düzeyini telefonun ses tuşu belirler.'], () => O.vses, v => { O.vses = v; window.KONUS?.sesle(); G.save(); }));
   o.push(h('Hazır sesler'), el('div', { className: 'row' }, ...PRE.map(([n, p]) => btn(n, false, () => { G.car.ses = p ? { ...s, ...p } : fac(O.car); keep(); G.panel(); toast('Ses: ' + n); }))));
   const P = G.car.P; o.push(el('p', { style: 'margin:10px 0 0;color:var(--dim)', textContent: `Motor sekmesi aracın gidişini, burası yalnızca duyulanı belirler. Devir, gaz, vites ve turbo motordan gelir: ${P.tq} Nm, ${P.rpmMax} d/d, turbo ${P.turbo ? '%' + Math.round(P.turbo * 100) : 'yok'}, kesici ${P.lim ? Math.min(P.rpmMax, P.cutRPM) + ' d/d' : 'kapalı'}.` }), el('div', { className: 'row', style: 'margin-top:6px' }, btn('Motor ayarlarına git', false, () => { O.tab = 'motor'; G.panel(); G.save(); })));
   for (const [n, L] of ITEMS) { o.push(h(n)); if (n === 'Turbo' && !P.turbo) { o.push(el('p', { style: 'margin:0 0 6px;color:var(--dim)', textContent: 'Bu motorda turbo yok, o yüzden sesi de yok.' }), el('div', { className: 'row' }, btn('Motora turbo tak', false, () => { P.turbo = 0.5; G.changed('turbo'); G.panel(); toast('Turbo takıldı. Güç artık gecikerek gelir'); }))); continue; } for (const it of L) o.push(it[0] === 'cyl' ? wide(row(it, () => CYL.indexOf(S().cyl), i => { S().cyl = CYL[i]; keep(); })) : row(it, () => S()[it[0]], v => { S()[it[0]] = v; keep(); })); if (n === 'Çatarapatara') o.push(el('div', { className: 'row', style: 'margin:6px 0' }, btn('Patlatıp dinle', false, () => { boot(); const V = voices.get(G.car); if (V) for (let i = 0; i < 9; i++) V.pop(S(), 0.05 + i * 0.09 + Math.random() * 0.06, 0.6 + Math.random() * 0.4); }, 'Sürmeden patlama sesini dene'))); }
   return o;
 }
-function reset() { G.car.ses = fac(O.car); O.ses = true; O.sesV = 70; keep(); }
-document.addEventListener('visibilitychange', () => { vis = !document.hidden; if (ac) vis && O.ses ? ac.resume() : ac.suspend(); }); for (const e of ['pointerdown', 'keydown']) addEventListener(e, boot, { passive: true });
-window.SES = { step, hit, rows, reset, toggle, load, clean, fac, boot, flame, voices, get ac() { return ac; }, get out() { return out; }, get npop() { return npop; } }; for (const v of sim.cars) v.ses = load(v.id);
+function reset() { G.car.ses = fac(O.car); O.ses = true; O.sesV = 70; O.vses = 100; window.KONUS?.sesle(); keep(); }
+document.addEventListener('visibilitychange', () => { vis = !document.hidden; if (!ac) return; if (vis && O.ses) uyan(); else { ac.suspend(); sus?.pause(); } }); for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, boot, { passive: true, capture: true });
+window.SES = { step, hit, tik, rows, reset, toggle, load, clean, fac, boot, flame, voices, get ac() { return ac; }, get out() { return out; }, get npop() { return npop; } }; for (const v of sim.cars) v.ses = load(v.id);
 }

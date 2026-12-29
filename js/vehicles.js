@@ -87,6 +87,8 @@ const PARAMS = {
     ['brake', 'Fren gücü', 200, 8000, 50, 'Nm', 'Teker başına.'],
     ['bias', 'Fren dağılımı', 0.2, 0.9, 0.01, 'ön', ''],
     ['abs', 'ABS', 'sw', null, 'Teker kilitlenmesini önler.'],
+    ['hbG', 'El freni gücü', 0.2, 3, 0.05, '×', 'Kol yalnızca arka tekerleri sıkar. 1 sıradan araba gibi: yokuşta tutar, yolda sert çekince arkayı kaydırır. Drift için büyüt.'],
+    ['hbS', 'El freni çekme süresi', 0.05, 1, 0.05, 's', 'Kolun en alttan en üste çekilme süresi. Küçük değer arkayı aniden kilitler.'],
   ] },
 };
 const AX = (o) => Object.assign({ type: 1, k: 35, prog: 0.3, cb: 2200, cr: 3800, knee: 0.55, bump: 200, droop: 200, lift: 0, pre: 120, bs: 160, arb: 6, inset: 0.65, rc: 0.25, anti: 0.2, camber: 0, toe: 0, fric: 0, psi: 24 }, o);
@@ -94,7 +96,7 @@ const BASE = {
   autoH: true, mass: 1500, cargo: 0, cargoZ: -1, cargoY: 0.7, comY: 0.34, comZ: 0.08, comX: 0, wb: 2.55, track: 1.58, inertia: 1, drag: 0.9, down: 0,
   R: 0.42, W: 0.28, rim: 0.52, mu: 1, mUns: 42, lat: 1, tdamp: 0.08, tread: 0.6, lsens: 0.1,
   tq: 340, rpmMax: 5200, lim: true, hard: 0, beat: 12, snork: false, turbo: 0, lay: 0, ebrake: 0.25, final: 4.1, g1: 3.6, g2: 2.2, g3: 1.45, g4: 1.05, g5: 0.78, gr: 3.8, shT: 0.32, low: 2.7, lowOn: false, autoG: true, split: 0.5, dc: 1, df: 0, dr: 0.3,
-  steerMax: 34, steerR: 0, acker: 0.7, caster: 5, scrub: 0.03, compl: 0.25, steerV: 90, steerSp: 0.55, brake: 2400, bias: 0.6, abs: true,
+  steerMax: 34, steerR: 0, acker: 0.7, caster: 5, scrub: 0.03, compl: 0.25, steerV: 90, steerSp: 0.55, brake: 2400, bias: 0.6, abs: true, hbG: 1, hbS: 0.25,
 };
 // body: ölçüler teker merkezi hizasına göre (m)
 const CARS = {
