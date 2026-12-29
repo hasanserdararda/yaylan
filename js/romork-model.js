@@ -37,7 +37,7 @@ class RomorkModel {
     }
     kutu('koyu', 0.42 * k, 0.115 * k, 0.012, 0, dy - 0.1 * k, z0 - 0.028, KOYU, 0.006); kutu('mat', 0.4 * k, 0.095 * k, 0.012, 0, dy - 0.1 * k, z0 - 0.034, 0xf0f0ec, 0.006);
     const mats = { metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 }), koyu: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }), mat: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }), isik: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, emissive: 0x2a1008 }), naylon: new T.MeshPhysicalMaterial({ color: 0xf3f8fb, roughness: 0.16, transparent: true, opacity: 0.16, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.2 }) }; this.mats = Object.values(mats);
-    const grup = () => { const g = new T.Group(); for (const n in O) { const m = new T.Mesh(view.geo(O[n]), mats[n]); m.castShadow = m.receiveShadow = true; g.add(m); delete O[n]; } view.sc.add(g); return g; };
+    const grup = () => { const g = new T.Group(); for (const n in O) { const m = new T.Mesh(birlestir(view.geo(O[n])), mats[n]); m.castShadow = m.receiveShadow = true; g.add(m); delete O[n]; } view.sc.add(g); return g; };
     this.g = grup();
     // tekerler
     const TP = { R: D.R, W: D.W, rim: 0.6, tread: 0.35 }, lg = view.tyreGeo(TP), lm = new T.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.94 }); this.mats.push(lm);

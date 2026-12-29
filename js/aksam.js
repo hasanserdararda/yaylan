@@ -15,7 +15,7 @@ const AKSAM = (() => {
       kutu: (w, h, l, x, y, z, col, rx = 0, rz = 0) => ek(new T.BoxGeometry(w, h, l).rotateX(rx).rotateZ(rz).translate(x, y, z), col), kure: (r, x, y, z, col, s = [1, 1, 1]) => ek(new T.SphereGeometry(r, 16, 12).scale(...s).translate(x, y, z), col),
       disk: (r, w, x, y, z, col, n = 32, r2 = r) => ek(new T.CylinderGeometry(r2, r, w, n).rotateZ(-PI / 2).translate(x, y, z), col),
       dis: (prof, col, n = 32) => ek(new T.LatheGeometry(prof.map(q => new T.Vector2(...q)), n).rotateZ(-PI / 2), col) }; return o; };
-    const koy = (o, par = g, golge = false, m = mat) => { const q = new T.Mesh(o.isBufferGeometry ? o : view.geo(o.O), m); q.castShadow = golge; q.receiveShadow = true; par.add(q); d.hep.push(q); return q; };
+    const koy = (o, par = g, golge = false, m = mat) => { const q = new T.Mesh(o.isBufferGeometry ? o : birlestir(view.geo(o.O)), m); q.castShadow = golge; q.receiveShadow = true; par.add(q); d.hep.push(q); return q; };
     const ri = P.R * P.rim, W = P.W, kampana = i => i > 1 && (evde || st === 'pickup' || !!B.cls); // eski arabaların arkası kampanalı
     const rb = ri * 0.74, aks = [P.f, P.r];
 
