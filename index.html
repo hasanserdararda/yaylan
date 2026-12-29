@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>html{background:#fff}#load{position:fixed;inset:0;z-index:9999;margin:0;display:grid;place-items:center;background:#fff;color:#56657a;font:500 14px system-ui,sans-serif;text-align:center}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=32"></head><body>
+<link rel="stylesheet" href="style.css?v=33"></head><body>
 <p id="load" role="status">Yükleniyor</p>
 <canvas id="c" tabindex="0" aria-label="Oyun alanı"></canvas>
 <header id="top">
@@ -49,6 +49,6 @@
 <script type="module">
 const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
 window.THREE = THREE;
-await Promise.all(['world', 'parcalar', 'courses-extra', 'course-zirve', 'course-cifte', 'course-yilan', 'course-gorev', 'vehicles', 'physics', 'crash', 'rope', 'romork', 'carbody', 'oto-toros', 'oto-broadway', 'oto-tofas', 'oto-kutu','oto-klasik','oto-crawler','oto-trophy','oto-kasa','oto-buggy','oto-canavar','oto-konfor', 'aksam', 'view', 'ui', 'mobile', 'masa', 'app', 'yapim', 'winch', 'sound', 'isik', 'sohbet', 'konus', 'romork-model', 'gorev', 'net', 'paylas'].map(f => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = `js/${f}.js?v=32`; s.onload = ok; s.onerror = no; document.body.append(s); }))); // birlikte iner, sırayla çalışır
+await Promise.all(['world', 'parcalar', 'courses-extra', 'course-zirve', 'course-cifte', 'course-yilan', 'course-gorev', 'vehicles', 'physics', 'crash', 'rope', 'romork', 'carbody', 'oto-toros', 'oto-broadway', 'oto-tofas', 'oto-kutu','oto-klasik','oto-crawler','oto-trophy','oto-kasa','oto-buggy','oto-canavar','oto-konfor', 'aksam', 'view', 'ui', 'mobile', 'masa', 'app', 'yapim', 'winch', 'sound', 'isik', 'sohbet', 'konus', 'romork-model', 'gorev', 'net', 'paylas'].map(f => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = `js/${f}.js?v=33`; s.onload = ok; s.onerror = no; document.body.append(s); }))); // birlikte iner, sırayla çalışır
 requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('load').remove()));
 </script></body></html>

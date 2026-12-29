@@ -138,4 +138,6 @@ const RCOL = [['Gümüş', 0xc9cbcc], ['Antrasit', 0x43474b], ['Siyah', 0x17181a
 const cleanLook = o => { const c = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null; return { c: c(o?.c), r: typeof o?.r === 'string' && Object.hasOwn(RIMS, o.r) ? o.r : null, rc: c(o?.rc) }; };
 function lookBody(id, look) { const B = CARS[id].body, L = cleanLook(look), K = L.r ? { bead: false, col: 0xc9cbcc, ...RIMS[L.r][1] } : { ...B.rim }; if (L.rc !== null) { K.col = L.rc; K.tint = true; } return { ...B, col: L.c ?? B.col, rim: K }; }
 function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, cutRPM: c.P.rpmMax ?? BASE.rpmMax, f: AX(c.f), r: AX(c.r) }); }
+// Play sürümünde marka adı geçmez
+if (typeof navigator !== 'undefined' && / YaylanApp\//.test(navigator.userAgent || '')) { CARS.tofas.name = 'Köşeli sedan'; CARS.broadway.name = 'Doksanlar sedanı'; CARS.toros.name = 'Yetmişler sedanı'; }
 if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody };

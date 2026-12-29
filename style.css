@@ -155,3 +155,4 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--p)}#must .ib:
 .mob #sohbet{left:50%;bottom:auto;top:calc(var(--t) + 40px);transform:translateX(-50%);flex-direction:column;width:min(380px,46vw)}.mob #sohbet.acik{top:8px;width:min(560px,74vw);z-index:8}.mob #sList{max-height:96px;align-items:center}.mob #sohbet.acik #sList{align-items:stretch;max-height:84px}.mob #sohbet .hazir button{min-height:40px}:is(.menu,.duzen,.editing) #sohbet:not(.acik){display:none}
 @media(prefers-reduced-motion:reduce){#sList li{transition:none}}
 .konusuyor span{color:var(--hot);font-weight:600}.konusuyor i{box-shadow:0 0 0 4px #1d5fd640}#dbar .ib,#mbar .ib{touch-action:none}#dbar .ib[hidden]{display:none}
+body #nList li{grid-template-columns:10px 1fr auto auto}#nList button{min-height:36px;padding:0 12px;border-radius:10px}

@@ -21,7 +21,7 @@ function gelen(c) {
   c.on('stream', s => { a.srcObject = s; sesle(); a.play().catch(() => { }); }); const bit = () => { if (gelenler.get(i) === g) sil(i); }; c.on('close', bit); c.on('error', bit); c.answer();
 }
 function sil(i) { const g = gelenler.get(i); if (!g) return; gelenler.delete(i); g.a.pause(); g.a.srcObject = null; try { g.c.close(); } catch { } }
-function sesle() { const v = (G.O.vses ?? 100) / 100; for (const { a } of gelenler.values()) { a.volume = v; a.muted = v === 0; } }
+function sesle() { const v = (G.O.vses ?? 100) / 100; for (const [i, { a }] of gelenler) { a.volume = v; a.muted = v === 0 || !!NET.P.get(i)?.sus; } }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { for (const { a } of gelenler.values()) if (a.srcObject && a.paused) a.play().catch(() => { }); }, { passive: true, capture: true });
 { let id = null; const bit = v => { if (v && v.pointerId !== id) return; id = null; dugmede = false; }; dugme.addEventListener('pointerdown', v => { if (id !== null || window.MOB?.duzen) return; v.preventDefault(); id = v.pointerId; try { dugme.setPointerCapture(id); } catch { } dugmede = true; }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) dugme.addEventListener(n, bit); addEventListener('blur', () => bit()); }
 let on = false; function step() {
@@ -30,7 +30,7 @@ let on = false; function step() {
   for (const i of giden.keys()) if (!NET.P.has(i)) { giden.get(i).close(); giden.delete(i); } for (const i of gelenler.keys()) if (!NET.P.has(i)) sil(i);
 }
 // biri konuşurken oyun sesi kısılır, hem anlaşılır hem yankı azalır
-const kis = () => !on ? 1 : ben ? 0.25 : [...NET.P.values()].some(p => p.mik) ? 0.45 : 1;
+const kis = () => !on ? 1 : ben ? 0.25 : [...NET.P.values()].some(p => p.mik && !p.sus) ? 0.45 : 1;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { dugmede = false; soyle(false); } });
 { const m = document.getElementById('mbar'); if (m) m.append(dugme); else document.getElementById('dbar').prepend(dugme); }
 window.KONUS = { step, gelen, sesle, kis, get mik() { return mik; }, get gelenler() { return gelenler; } };
