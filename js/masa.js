@@ -7,12 +7,12 @@
   const bTele = kb('gosterge', 'Yay göstergesi', () => { const O = G().O; O.tele = !O.tele; G().save(); durum(); }); bTele.title = 'Yayların, teker yüklerinin ve dengenin canlı göstergesi';
   const { sheet, kay } = UI.kur({
     kapat: () => menu(false), oyun: ['kam', 'ses', 'dunya'], oyna: [kb('arkadas', 'Arkadaşla oyna', tikla('bNet')), kb('parkur', 'Parkur yap', tikla('bEdit'))],
-    hizli: mk('div', { className: 'hizli' }, tus(kb('duzelt', 'Düzelt', tikla('bReset')), 'R'), tus(kb('basa', 'Başa dön', tikla('bStart')), '⌫'), tus(kb('onar', 'Onar', tikla('bFix')), 'O'), tus(kb('halat', 'Halat', kapa(tikla('bRope'))), 'Z')),
+    hizli: mk('div', { className: 'hizli' }, tus(kb('duzelt', 'Doğrult', tikla('bReset')), 'R'), tus(kb('basa', 'Başa dön', tikla('bStart')), '⌫'), tus(kb('onar', 'Onar', tikla('bFix')), 'O'), tus(kb('halat', 'Halat', kapa(tikla('bRope'))), 'Z')),
     alt: [bTele, ...(H.requestFullscreen ? [tFull] : []), kb('klavye', 'Tuşlar', tikla('bHelp'))]
   });
   // sağ üst: kamera, halat, menü
   const kam = ib('kamera', 'Kamera (C)', () => G().cycleCam()), hal = ib('halat', 'Halat (Z)', tikla('bRope')), men = ib('menu', 'Menü (Esc)', () => menu()), bitir = mk('button', { id: 'dbitir', className: 'on', onclick: () => G().setEdit(false) }, 'Sürmeye dön', mk('kbd', { textContent: 'Tab' }));
-  const cipler = mk('div', { id: 'dcip' }), kurtar = mk('button', { id: 'mkur', hidden: true, onclick: tikla('bReset') }, sim('duzelt'), 'Aracı düzelt', mk('kbd', { textContent: 'R' }));
+  const cipler = mk('div', { id: 'dcip' }), kurtar = mk('button', { id: 'mkur', hidden: true, onclick: tikla('bReset') }, sim('duzelt'), 'Aracı doğrult', mk('kbd', { textContent: 'R' }));
   W.append(mk('nav', { id: 'dbar' }, kam, hal, men), bitir, kurtar); $('spd').append($('wheel')); $('spd').before(cipler);
   // açıklama, menünün solunda ayarın hizasında çıkar
   const tip = $('tip'); W.append(tip); tip.textContent = '';
@@ -30,5 +30,7 @@
     W.classList.toggle('teleyok', O.tele === false); bTele.classList.toggle('acik', O.tele !== false); hal.classList.toggle('on', $('bRope').className === 'on'); W.classList.toggle('dirgos', O.st !== 'normal');
     const n = performance.now(); if (c.dir([0, 1, 0])[1] < 0.4 && Math.hypot(c.v[0], c.v[2]) < 2) kT ||= n; else kT = 0; const k = !(kT && n - kT > 900) || g.editing; if (kurtar.hidden !== k) kurtar.hidden = k;
   }
-  window.MASA = { durum };
+  // ilk açılış: sürmek için yeten beş tuş
+  const ilk = mk('dialog', { id: 'dilk' }, mk('h2', { textContent: 'Yaylan' }), mk('dl', {}, ...[['W A S D', 'Sür. Yön tuşları da olur'], ['Boşluk', 'El freni'], ['Fare', 'Sürükle: etrafa bak. Tekerlek: yakınlaş'], ['R', 'Devrilince aracı doğrult'], ['Esc', 'Menü: araç, parkur ve ayarlar']].flatMap(([a, q]) => [mk('dt', {}, mk('kbd', { textContent: a })), mk('dd', { textContent: q })])), mk('div', { className: 'row' }, mk('button', { className: 'on', textContent: 'Sürmeye başla', onclick: () => ilk.close() }), mk('button', { textContent: 'Bütün tuşlar', onclick: () => { ilk.close(); $('bHelp').click(); } }))); W.append(ilk);
+  window.MASA = { durum, tanit: () => ilk.showModal() };
 })();
