@@ -24,9 +24,9 @@ function sil(i) { const g = gelenler.get(i); if (!g) return; gelenler.delete(i);
 function sesle() { const v = (G.O.vses ?? 100) / 100; for (const [i, { a }] of gelenler) { a.volume = v; a.muted = v === 0 || !!NET.P.get(i)?.sus; } }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { for (const { a } of gelenler.values()) if (a.srcObject && a.paused) a.play().catch(() => { }); }, { passive: true, capture: true });
 { let id = null; const bit = v => { if (v && v.pointerId !== id) return; id = null; dugmede = false; }; dugme.addEventListener('pointerdown', v => { if (id !== null || window.MOB?.duzen) return; v.preventDefault(); id = v.pointerId; try { dugme.setPointerCapture(id); } catch { } dugmede = true; }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) dugme.addEventListener(n, bit); addEventListener('blur', () => bit()); }
-let on = false; function step() {
+let on = false, sonK = 0; function step() {
   const n = !!window.NET?.on; if (n !== on) { on = n; dugme.hidden = !n; if (!n) { kapat(); for (const i of [...gelenler.keys()]) sil(i); } } if (!n) return;
-  const bas = dugmede || keys.has('t'); if (bas && !mik) { if (!son) ac(); son = 1; } else if (!bas) son = 0; soyle(bas && !!mik); if (mik) ara();
+  const bas = dugmede || keys.has('t'); if (bas && !mik) { if (!son) ac(); son = 1; } else if (!bas) son = 0; soyle(bas && !!mik); const t = performance.now(); if (bas || !mik) sonK = t; else if (window.MOB?.on && t - sonK > 20000) kapat(); if (mik) ara(); // telefon mikrofon açıkken sesi arama gibi tek hoparlöre verir
   for (const i of giden.keys()) if (!NET.P.has(i)) { giden.get(i).close(); giden.delete(i); } for (const i of gelenler.keys()) if (!NET.P.has(i)) sil(i);
 }
 // biri konuşurken oyun sesi kısılır, hem anlaşılır hem yankı azalır

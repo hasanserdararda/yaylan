@@ -4,11 +4,11 @@
   const $ = id => document.getElementById(id), D = document, H = D.documentElement, W = D.body, G = () => window.oyun, { mk, sim, ib, kb } = UI; W.classList.add('masa');
   const tikla = id => () => $(id).click(), tus = (e, k) => { e.append(mk('kbd', { textContent: k })); return e; }, menu = v => G().menu(v), kapa = f => () => { menu(false); f(); };
   const full = () => D.fullscreenElement, tam = () => { if (full()) D.exitFullscreen(); else H.requestFullscreen?.().catch(() => { }); }, tFull = kb('tam', 'Tam ekran', tam); D.addEventListener('fullscreenchange', () => { tFull.childNodes[1].textContent = full() ? 'Küçült' : 'Tam ekran'; });
-  const bTele = kb('gosterge', 'Gösterge', () => { const O = G().O; O.tele = !O.tele; G().save(); durum(); }); bTele.title = 'Yayların, teker yüklerinin ve dengenin canlı göstergesi';
+  const bTele = kb('gosterge', 'Yay göstergesi', () => { const O = G().O; O.tele = !O.tele; G().save(); durum(); }); bTele.title = 'Yayların, teker yüklerinin ve dengenin canlı göstergesi';
   const { sheet, kay } = UI.kur({
-    kapat: () => menu(false), oyun: ['gorev', 'kam', 'ses', 'dunya', 'halat'],
-    hizli: mk('div', { className: 'hizli' }, tus(kb('duzelt', 'Düzelt', tikla('bReset')), 'R'), tus(kb('basa', 'Başa dön', tikla('bStart')), '⌫'), tus(kb('onar', 'Onar', tikla('bFix')), 'O'), tus(kb('halat', 'Halat', kapa(tikla('bRope'))), 'Z'), tus(bTele, 'Ç'), ...(H.requestFullscreen ? [tFull] : [])),
-    alt: [kb('arkadas', 'Arkadaşla oyna', tikla('bNet')), kb('parkur', 'Parkur yap', tikla('bEdit')), kb('klavye', 'Tuşlar', tikla('bHelp'))]
+    kapat: () => menu(false), oyun: ['kam', 'ses', 'dunya'], oyna: [kb('arkadas', 'Arkadaşla oyna', tikla('bNet')), kb('parkur', 'Parkur yap', tikla('bEdit'))],
+    hizli: mk('div', { className: 'hizli' }, tus(kb('duzelt', 'Düzelt', tikla('bReset')), 'R'), tus(kb('basa', 'Başa dön', tikla('bStart')), '⌫'), tus(kb('onar', 'Onar', tikla('bFix')), 'O'), tus(kb('halat', 'Halat', kapa(tikla('bRope'))), 'Z')),
+    alt: [bTele, ...(H.requestFullscreen ? [tFull] : []), kb('klavye', 'Tuşlar', tikla('bHelp'))]
   });
   // sağ üst: kamera, halat, menü
   const kam = ib('kamera', 'Kamera (C)', () => G().cycleCam()), hal = ib('halat', 'Halat (Z)', tikla('bRope')), men = ib('menu', 'Menü (Esc)', () => menu()), bitir = mk('button', { id: 'dbitir', className: 'on', onclick: () => G().setEdit(false) }, 'Sürmeye dön', mk('kbd', { textContent: 'Tab' }));
