@@ -111,7 +111,7 @@ class Terrain {
         for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii > n || jj > n) continue; s += src[ii + jj * N]; q++; }
         this.h[k] += (s / q - this.h[k]) * Math.min(1, amt * 4 * w);
       }
-      this.h[k] = Math.max(-30, Math.min(160, this.h[k]));
+      this.h[k] = Math.max(-30, Math.min(500, this.h[k]));
     }
     this.izSil(x - r, z - r, x + r, z + r);
     return [i0 - 1, j0 - 1, i1 + 1, j1 + 1];
@@ -295,17 +295,17 @@ class World {
   }
   near(x, z, y, r) { return this.parts.filter(p => { const R = r + p.rad, dx = p.cx - x, dz = p.cz - z, dy = p.cy - y; return dx * dx + dz * dz + dy * dy < R * R; }); }
   serialize() {
-    const t = this.terrain, h = new Int16Array(t.h.length); for (let i = 0; i < h.length; i++) h[i] = Math.round(t.h[i] * 200);
+    const t = this.terrain, h = new Int16Array(t.h.length); let hm = 0; for (const v of t.h) hm = Math.max(hm, Math.abs(v)); const hk = hm > 160 ? 60 : 200; /* yüksek dağda çözünürlük düşer, taşma olmaz */ for (let i = 0; i < h.length; i++) h[i] = Math.round(t.h[i] * hk);
     const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
     let rle = '', c = t.s[0], k = 0; const rl = []; for (const v of t.s) { if (v === c) k++; else { rl.push(c, k); c = v; k = 1; } } rl.push(c, k);
     const sf = []; if (t.sf) { c = t.sf[0]; k = 0; for (const v of t.sf) { if (v === c) k++; else { sf.push(c, k); c = v; k = 1; } } sf.push(c, k); }
-    return { v: 1, ...(this.kok ? { kok: this.kok } : {}), ...(t.sf ? { sf } : {}), n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
+    return { v: 1, ...(hk === 200 ? {} : { hk }), ...(this.kok ? { kok: this.kok } : {}), ...(t.sf ? { sf } : {}), n: t.n, cell: t.cell, h: b64(new Uint8Array(h.buffer)), s: rl, start: { ...this.start }, objs: this.objs.map(({ type, x, z, yaw, dy, w, h, l, seed }) => ({ type, x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3), dy, w, h, l, seed })) };
   }
   load(d) {
     if (!d || d.v !== 1 || !(d.n >= 10 && d.n <= 800) || !(d.cell > 0) || !Array.isArray(d.objs)) throw new Error('Parkur verisi tanınmadı');
     const t = new Terrain(d.n, d.cell), bin = atob(d.h), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i);
     if (u.length % 2) throw new Error('Arazi verisi bozuk'); const h = new Int16Array(u.buffer); if (h.length !== t.h.length || !Array.isArray(d.s) || !d.start) throw new Error('Arazi verisi eksik');
-    for (let i = 0; i < h.length; i++) t.h[i] = h[i] / 200;
+    for (let i = 0; i < h.length; i++) t.h[i] = h[i] / (d.hk > 0 ? d.hk : 200);
     let k = 0; for (let i = 0; i < d.s.length; i += 2) { t.s.fill(Math.max(0, Math.min(SURF.length - 1, d.s[i] | 0)), k, k + d.s[i + 1]); k += d.s[i + 1]; }
     if (Array.isArray(d.sf) && t.cell < 1) { const m = 4 * d.n * d.n, S = new Uint8Array(m); let p = 0; for (let i = 0; i < d.sf.length && p < m; i += 2) { const l = Math.max(0, d.sf[i + 1] | 0); S.fill(Math.max(0, Math.min(SURF.length - 1, d.sf[i] | 0)), p, p + l); p += l; } if (p === m) t.sf = S; }
     this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.kok = typeof d.kok === 'string' && Object.hasOwn(COURSES, d.kok) ? d.kok : null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };

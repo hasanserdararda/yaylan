@@ -53,7 +53,7 @@
   const HW = 6.75, PW = 4; let pist, pit; const hat = () => { pist ||= egri(coz(PIST), true, 4); if (pit) return; pit = egri(coz(PIT), false, 4); let b = 1e9; pist.forEach((p, i) => { const d = Math.hypot(p[0] + 330, p[1] - 569.5); if (Math.cos(yon(pist, i) - 1.76) > 0.9 && d < b) { b = d; BAS = i; } }); };
   const bant = () => { hat(); return [{ P: pit, w: PW, y: 0.015 }, { P: pist, w: HW, kapali: true, y: 0.03, finis: BAS + 4 }]; };
   W.COURSES.istanbul = { name: 'İstanbul yarış pisti', bant, uzak: dem, build(w) {
-    hat(); const t = w.terrain = new W.Terrain(800, 2), P = pist, n = P.length, nz = W.noise2(53), N = t.n + 1;
+    hat(); const t = w.terrain = new W.Terrain(800, 2), P = w.path = pist, n = P.length, nz = W.noise2(53), N = t.n + 1;
     const d = yolla(t, [{ P, w: HW, kapali: true }, { P: pit, w: PW }], 70);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * 2 - 800, z = j * 2 - 800, e = t.kenar[i + j * N]; t.h[i + j * N] = dem(x, z) + sm(10, 45, e) * (nz(x / 30, z / 30) - 0.5) * 2.6; }
     // viraj dışındaki çakıl kaçış alanları
@@ -87,5 +87,6 @@
     for (const [i, yan, l] of [[20, 1, 40], [36, 1, 40]]) { const [x, z, v] = yanda(P, i, -(HW + 19)); if (d(x, z) > 9) w.add('tribun', x, z, v, { l }); }
     agaclar(w, 120, 11, (x, z) => d(x, z) > 24);
   } };
-  if (typeof module !== 'undefined') module.exports = { yarisHatti: () => { hat(); return { P: pist, bas: BAS }; }, ralliHatti: () => egri(coz(RX), true, 3), istanbul: W.COURSES.istanbul, rallikros: W.COURSES.rallikros };
+  const ort = { coz, egri, yolla, yon, don, yanda }; if (typeof window !== 'undefined') window.PISTORT = ort;
+  if (typeof module !== 'undefined') module.exports = { ort, yarisHatti: () => { hat(); return { P: pist, bas: BAS }; }, ralliHatti: () => egri(coz(RX), true, 3), istanbul: W.COURSES.istanbul, rallikros: W.COURSES.rallikros };
 })();
