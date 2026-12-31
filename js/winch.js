@@ -3,7 +3,7 @@
 {
 const G = window.oyun, { $, el, toast, O, sim, view, world, keys, btn } = G, { HOOKS, endAt } = window.ROPE, V3 = THREE.Vector3;
 let mine = null, aim = false, hk = -1, ptr = null, hov = null, press = 0, tick = 0, ask = null, wait = null; // ask: bana gelen davet, wait: yanıt beklediğim davet
-const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), opts = () => ({ brk: O.hBrk * 1000, win: O.hWin * 1000, spd: O.hSpd, str: O.hStr / 100, max: O.hMax });
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), opts = () => ({ brk: O.hBrk * 1000, win: O.hWin * 1000 * (G.car.body.mod?.vinc ? 1.6 : 1), spd: O.hSpd, str: O.hStr / 100, max: O.hMax });
 const others = () => view.cars.map(c => c.v).filter(v => v !== G.car && v.p[1] > -100), nameV = v => window.NET?.nameOf?.(v) || Object.values(CARS).find(c => c.body === v.body)?.name || 'Araç';
 const nameT = t => t.v ? nameV(t.v) : t.what || 'Sabit nokta';
 const near = (v, p, L = [0, 1]) => L.reduce((a, h) => far(v.pt(v.hookAt(h)), p) < far(v.pt(v.hookAt(a)), p) ? h : a, L[0]);

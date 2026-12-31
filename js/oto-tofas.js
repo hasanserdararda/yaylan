@@ -97,14 +97,16 @@
       tri(A, point(i, 0), point(i, j), point(i, j + 1), (i === 0) !== (d < 0));
     raw(A, M.dark, 0.72);
   }
-  bumper(1, bt);
-  bumper(-1, rt);
+  k.kap('on', true); bumper(1, bt); k.kap();
+  k.kap('arka', true); bumper(-1, rt); k.kap();
 
   // Ön eteğin alt dudağı ve tampon içine gömülü hava kanalının kanatları.
+  k.kap('on');
   for (const h of [0.178, 0.201, 0.224]) {
     rbox(M.dark, 0.83, 0.009, 0.041, 0, bt - h, zf - 0.048 - (h - 0.18) * 0.2,
       0.003, (x, y, z) => [x, y, z - 0.026 * (x / 0.711) ** 2]);
   }
+  k.kap();
   for (const d of S) {
     const z = d > 0 ? zf : zr;
     rbox(M.inner, 1.3, 0.1, 0.21, 0, -0.024, z - d * 0.2, 0.038,
@@ -115,7 +117,7 @@
     rbox(M.white, 0.514, 0.107, 0.008, 0, y, z + d * 0.012, 0.003);
     for (const s of S) cyl(M.metal, 0.005, 0.003, s * 0.218, y, z + d * 0.016, 'z', 0.005, 8);
   }
-  plate(1, bt - 0.091, zf + 0.004);
+  k.kap('on'); plate(1, bt - 0.091, zf + 0.004); k.kap();
   plate(-1, 0.383, R.faceZ(0, 0.383, -1) - 0.013);
 
   // Geçişteki enine ölçü, köşeden sonra yay boyunca ölçülür.

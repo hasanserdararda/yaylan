@@ -7,7 +7,10 @@ function buildCarShell(v, M) {
   const X = B.w / 2, base = B.belly, hood = B.hood, roof = B.roof, zf = v.zf, zr = v.zr, [c0, c1] = v.cz, ax = P.wb / 2, st = B.style;
 
   /* ---------- ağ araçları ---------- */
-  function raw(p, m, crease = 0.6) { // aynı malzemeyi tek ağda topla, yumuşak normal hesapla
+  // sökülebilen parçalar: kap('on' | 'arka' | 'uc') ile kap() arasında çizilenler. Takılı değilse atılır ama yeri ölçülür; kaplama verilmişse tamponun kendisi onunla boyanır
+  const Z_ = B.mod || {}, KAPL = { 3: M.body, 4: M.chrome }, sok = { on: [1, 2, 5].includes(Z_.tampon), arka: [1, 2, 5].includes(Z_.arkat), uc: !!(Z_.uc || Z_.ucr || Z_.egzoz) }, renk = { on: KAPL[Z_.tampon], arka: KAPL[Z_.arkat] }; let acik = null, govdesi = false;
+  const kap = (ad = null, ana = false) => { acik = ad; govdesi = ana; };
+  function raw(p, m, crease = 0.6) { if (acik) { const O = (group.userData.sok ||= {})[acik] ||= [9, -9, 9, -9, 0]; for (let i = 0; i < p.length; i += 3) { O[0] = min(O[0], p[i + 1]); O[1] = max(O[1], p[i + 1]); O[2] = min(O[2], p[i + 2]); O[3] = max(O[3], p[i + 2]); O[4] = max(O[4], abs(p[i])); } if (sok[acik]) return; if (govdesi && renk[acik]) m = renk[acik]; } // aynı malzemeyi tek ağda topla, yumuşak normal hesapla
     const n = p.length / 9, F = [], map = new Map(), d = bag.get(m) || { p: [], n: [] }; bag.set(m, d);
     const key = i => Math.round(p[i] * 2500) + '_' + Math.round(p[i + 1] * 2500) + '_' + Math.round(p[i + 2] * 2500);
     for (let f = 0; f < n; f++) { const o = f * 9, a = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], b = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]], c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = hypot(...c); if (!(l > 1e-9)) { F.push(null); continue; } F.push([c[0] / l, c[1] / l, c[2] / l, l]); for (let k = 0; k < 3; k++) { const q = key(o + k * 3); map.has(q) ? map.get(q).push(f) : map.set(q, [f]); } }
@@ -131,11 +134,11 @@ function buildCarShell(v, M) {
   const winch = (y, z) => { cyl(M.metal, 0.05, 0.26, 0, y, z, 'x'); for (const s of S) rbox(M.dark, 0.09, 0.13, 0.13, s * 0.17, y, z, 0.02); for (let i = 0; i < 7; i++) ring(M.dark, 0.0001, 0.0001, 0, y, z, 3); };
   const steelBumper = (y, z, w, d) => { rbox(M.dark, w * 2, 0.15, 0.13, 0, y, z, 0.025, (a, b, c) => [a, b, c - d * 0.09 * max(0, abs(a) / w - 0.72) / 0.28]); for (const s of S) { ring(M.red, 0.034, 0.011, s * w * 0.55, y - 0.02, z + d * 0.085, 14); rbox(M.metal, 0.1, 0.02, 0.012, s * w * 0.32, y + 0.03, z + d * 0.066, 0.004); } };
   const chromeBumper = (y, z, w, d, m = M.chrome) => { rbox(m, w * 2, 0.115, 0.07, 0, y, z, 0.032, (a, b, c) => [a, b, c - d * 0.075 * max(0, abs(a) / w - 0.8) / 0.2 + d * 0.03 * (1 - (a / w) ** 2)]); for (const s of S) rbox(M.dark, 0.05, 0.15, 0.06, s * w * 0.36, y, z + d * 0.045, 0.02); };
-  const exhaust = (x, z) => { (group.userData.exh ||= []).push([x, base + 0.02, z - 0.1]); cyl(M.metal, 0.028, 0.3, x, base + 0.02, z + 0.06); cyl(M.dark, 0.021, 0.302, x, base + 0.02, z + 0.058); };
+  const exhaust = (x, z) => { (group.userData.exh ||= []).push([x, base + 0.02, z - 0.1]); kap('uc'); cyl(M.metal, 0.028, 0.3, x, base + 0.02, z + 0.06); cyl(M.dark, 0.021, 0.302, x, base + 0.02, z + 0.058); kap(); };
 
   // kendi dosyası olan araçlar (js/oto-*.js) gövdesini bu araçlarla kendisi kurar
   const oto = globalThis.OTO?.[B.oto];
-  if (oto) oto({ T, v, P, B, M, S, X, base, hood, roof, zf, zr, c0, c1, ax, ar: v.arch, group, cl, mix, sm, raw, add, tri, quad, grid, tube, bend, rbox, ball, cyl, ring, loft, patch, seam, stripe, line, cabin, round, rect, tail, pod, mirror, handle, plate, wiper, flap, exhaust });
+  if (oto) oto({ T, v, P, B, M, S, X, base, hood, roof, zf, zr, c0, c1, ax, ar: v.arch, group, cl, mix, sm, raw, add, tri, quad, grid, tube, bend, rbox, ball, cyl, ring, loft, patch, seam, stripe, line, cabin, round, rect, tail, pod, mirror, handle, plate, wiper, flap, exhaust, kap });
   else if (st !== 'crawler' && st !== 'buggy') {
     const hat = st === 'hatch', tor = B.sed === 3, sg = B.sed === 1 ? 0.81 : tor ? 0.74 : 0.59, jeep = st === 'jeep', cls = !!B.cls, wag = jeep && !cls, pick = st === 'pickup', truck = st === 'truck', mon = truck && base > 0.3, bedOn = pick || truck, ar = v.arch, sill = base + 0.02, h = hood - 0.02;
     const arch = [-ax, ax].map(z => ({ z, r: ar, cy: 0.03, p: cls ? 3 : truck ? 2.5 : 2.15 })), cowl = c1 + (B.sed === 2 ? 0.39 : hat ? 0.26 : 0.2), drop = B.sed ? (B.sed === 1 ? 0.085 : tor ? 0.145 : 0.135) : hat ? 0.075 : cls ? 0.03 : wag ? 0.05 : 0.055;

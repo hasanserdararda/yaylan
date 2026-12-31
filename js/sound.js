@@ -10,7 +10,7 @@ const ITEMS = [
   ['Çatarapatara', [['pop', 'Sıklık', 0, 100, 1, '%', 'Gazdan çekince, vites atınca ve devir kesicide egzozdan çıkan patlamalar.'], ['popV', 'Şiddet', 0, 100, 1, '%', ''], ['popB', 'Tokluk', 0, 100, 1, '%', 'Düşük değer çıtırtı, yüksek değer top gibi gümleme.'], ['popT', 'Süre', 0.2, 4, 0.1, 's', 'Gazı bıraktıktan sonra ne kadar sürsün.'], ['flame', 'Egzoz alevi', 'sw', null, 'Patlamalarda egzozdan alev çıksın.']]],
   ['Turbo', [['turbo', 'Islık', 0, 100, 1, '%', 'Gaz verdikçe yükselen turbo ıslığı. Motor sekmesindeki turbo büyüdükçe artar.'], ['bov', 'Boşaltma', 0, 100, 1, '%', 'Gazdan çekince duyulan hava boşalması.']]],
   ['Çevre', [['tyre', 'Lastik', 0, 100, 1, '%', ''], ['wind', 'Rüzgâr', 0, 100, 1, '%', ''], ['hit', 'Çarpma', 0, 100, 1, '%', ''], ['winch', 'Vinç', 0, 100, 1, '%', '']]],
-  ['Korna ve sinyal', [['horn', 'Korna', 0, 100, 1, '%', ''], ['hornT', 'Korna tonu', 0.5, 2, 0.01, '×', 'Düşük değer kamyon gibi kalın, yüksek değer ince.'], ['tick', 'Sinyal tıkırtısı', 0, 100, 1, '%', '']]]];
+  ['Korna ve sinyal', [['horn', 'Korna', 0, 100, 1, '%', 'Havalı korna ve melodiler: Modifiye, Performans.'], ['hornT', 'Korna tonu', 0.5, 2, 0.01, '×', 'Düşük değer kamyon gibi kalın, yüksek değer ince.'], ['tick', 'Sinyal tıkırtısı', 0, 100, 1, '%', '']]]];
 const BASE = { cyl: 4, eng: 70, pitch: 1, bass: 50, rough: 30, open: 35, dist: 20, intake: 35, load: 65, box: 40, pop: 0, popV: 60, popB: 40, popT: 1.2, flame: true, link: true, turbo: 45, bov: 45, tyre: 55, wind: 40, hit: 65, winch: 50, horn: 70, hornT: 1, tick: 45 };
 const CAR = { klasik: { rough: 40, bass: 55 }, crawler: { cyl: 8, bass: 70, open: 55, rough: 45 }, trophy: { hornT: 0.85, cyl: 8, open: 85, dist: 40, pop: 35, pitch: 1.1 }, kasa: { cyl: 4, pitch: 0.8, rough: 65, bass: 65, dist: 45, turbo: 35, bov: 30 }, kutu: { open: 42, pitch: 1.05 }, tofas: { open: 72, bass: 62, dist: 35, pop: 65, popV: 70 }, broadway: { open: 26, rough: 22 }, toros: { open: 34, rough: 48, bass: 42, pitch: 0.94 }, buggy: { hornT: 1.3, open: 80, rough: 55, dist: 40, pop: 40, popB: 25 }, canavar: { hornT: 0.6, cyl: 8, open: 100, bass: 88, dist: 55, pitch: 0.85, rough: 50, pop: 50, popV: 85, popB: 75 }, konfor: { hornT: 0.9, cyl: 8, open: 16, bass: 60, rough: 18 } };
 const TQ = Object.fromEntries(Object.keys(CARS).map(id => [id, makeSetup(id).tq]));
@@ -18,6 +18,8 @@ const PRE = [['Fabrika', null], ['Spor egzoz', { open: 75, dist: 35, bass: 60, p
 const LIM = {}; for (const [, L] of ITEMS) for (const i of L) LIM[i[0]] = i;
 const fac = id => ({ ...BASE, ...CAR[id] });
 function clean(s, id) { const f = fac(id); for (const k in f) { const v = s?.[k], l = LIM[k]; if (typeof v !== typeof f[k]) continue; if (typeof v === 'boolean') f[k] = v; else if (k === 'cyl') { if (CYL.includes(v)) f[k] = v; } else if (isFinite(v)) f[k] = clamp(v, l[2], l[3]); } return f; }
+// spor egzoz: kullanıcının ses ayarının üstüne biner, ayarın kendisi değişmez
+const spor = v => { const s = v.ses || (v.ses = fac(v.id)); if (!v.body.mod?.egzoz) return s; const e = { ...s, open: Math.min(100, s.open + 32), bass: Math.min(100, s.bass + 12), dist: Math.min(100, s.dist + 10), pop: Math.max(s.pop, 28) }; return e; };
 const load = id => clean(store.get('ses.' + id, null), id);
 const S = () => G.car.ses;
 
@@ -63,7 +65,7 @@ class Voice {
     const P = v.P, w = v.wh.reduce((a, x) => a + Math.abs(x.om), 0) / 4, Q = [P.g1, P.g2, P.g3, P.g4, P.g5].map(g => w * g * P.final * (P.lowOn ? P.low : 1) * 9.549), up = P.rpmMax * (0.45 + 0.42 * v.in.thr); let g = Q.findIndex(q => q < up); if (g < 0) g = 4; if (g + 1 !== this.gear && this.n++ > 14) { this.gear = g + 1; this.n = 0; this.cut = 0.25; } return clamp(Math.max(900 + v.in.thr * 1300, Q[this.gear - 1]), 850, P.rpmMax * 1.02);
   }
   step(dt, mine) {
-    const v = this.v, s = v.ses || (v.ses = fac(v.id)), t = ac.currentTime, P = v.P, thr = v.in.thr, set = (p, x, k = 0.04) => p.setTargetAtTime(x, t, k); if (this.key !== s.cyl + '|' + s.rough + '|' + s.dist) this.build(s);
+    const v = this.v, s = spor(v), t = ac.currentTime, P = v.P, thr = v.in.thr, set = (p, x, k = 0.04) => p.setTargetAtTime(x, t, k); if (this.key !== s.cyl + '|' + s.rough + '|' + s.dist) this.build(s);
     const tw = P.turbo > 0.01 ? Math.min(1, 0.35 + P.turbo) : 0, gk = s.link && v.id ? clamp(Math.log2(P.tq / (TQ[v.id] || 300)), -2, 3) : 0; // motor sekmesinden gelen: turbo ve güç
     const raw = v.stall ? 120 : v.rpm || (v.ghost ? this.est(v) : 850); this.rpm += (raw - this.rpm) * (1 - Math.exp(-dt * (v.ghost ? 9 : 40))); const x = this.rpm / P.rpmMax, was = this.ld; this.cut = Math.max(0, this.cut - dt);
     // motorun gerçekten aldığı gaz: vites arasında ve kesicide düşer, küçültürken ara gazla yükselir
@@ -94,7 +96,17 @@ class Voice {
     if (s.flame && (big || Math.random() < 0.3)) setTimeout(() => flame(this.v, (big ? 1.25 : 0.7) * (0.5 + s.popV / 140)), dl * 1000);
   }
   clunk(s, dl, a) { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + dl; n.buffer = pops[3 + Math.floor(Math.random() * 3)]; n.playbackRate.value = 1.5 + Math.random() * 0.4; f.type = 'bandpass'; f.frequency.value = 520 + a * 380; f.Q.value = 1.1; g.gain.value = s.box / 100 * a * 0.55 * this.near; n.connect(f); f.connect(g); g.connect(this.far); n.start(t); }
-  korna(ac_, s) { // iki tonlu elektrikli korna: diyafram tiz harmonikleri öne çıkarır
+  // havalı korna: bir dokunuş ezgiyi baştan sona çalar, basılı tutunca tekrarlar, çalarken yeni dokunuş susturur
+  ezgi(bas, s, [, bpm, N]) {
+    const t = ac.currentTime, yeni = bas && !this.kb; this.kb = bas; let M = this.mel;
+    if (M && (yeni || (t > M.son && !bas) || !s.horn)) { M.g.gain.cancelScheduledValues(t); M.g.gain.setTargetAtTime(0, t, 0.02); for (const x of M.o) try { x.stop(t + 0.15); } catch { } setTimeout(() => M.g.disconnect(), 400); this.mel = null; return; }
+    if (!M && !yeni) return; if (!M) { const g = ac.createGain(), f = ac.createBiquadFilter(), h = ac.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = 1700; f.Q.value = 0.8; f.gain.value = 8; h.type = 'lowpass'; h.frequency.value = 5600; f.connect(h); h.connect(g); g.gain.value = 0; g.connect(this.far); M = this.mel = { g, f, o: [], son: t + 0.03 }; }
+    M.g.gain.setTargetAtTime(s.horn / 100 * 0.24 * this.near, t, 0.02); if (t < M.son - 0.08) return; if (M.son > t + 0.05 && M.o.length) return; if (M.o.length && !bas) return;
+    let z = Math.max(t + 0.02, M.son); const A = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }; M.o = M.o.slice(-6); for (const q of N.split(' ')) { const [n, v] = q.split(':'), l = +v * 60 / bpm; if (n !== '-') { const p = A[n[0]] + (n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0) + 12 * (+n.at(-1) - 4), fr = 261.63 * 2 ** (p / 12) * s.hornT, e = ac.createGain(), b = z + Math.max(0.05, l - 0.035); e.gain.setValueAtTime(0, z); e.gain.linearRampToValueAtTime(1, z + 0.018); e.gain.setValueAtTime(1, b - 0.02); e.gain.linearRampToValueAtTime(0, b); e.connect(M.f); for (const [k, d, a] of [[1, -4, 1], [1, 5, 1], [2, 0, 0.35]]) { const x = ac.createOscillator(), y = ac.createGain(); x.type = 'sawtooth'; x.detune.value = d; y.gain.value = a * 0.7; x.frequency.setValueAtTime(fr * k * 0.95, z); x.frequency.exponentialRampToValueAtTime(fr * k, z + 0.03); x.connect(y); y.connect(e); x.start(z); x.stop(b + 0.01); M.o.push(x); } } z += l; }
+    M.son = z + 0.12;
+  }
+  korna(ac_, s) { const kt = this.v.body.mod?.korna || 0; if (kt > 1 || this.mel) { if (this.kn) this.korna0(false, s); if (s) this.ezgi(ac_ && kt > 1, s, KORNA[Math.max(0, kt - 2)]); else if (this.mel) { this.mel.g.disconnect(); this.mel = null; } return; } this.korna0(ac_, s && kt === 1 ? { ...s, hornT: s.hornT * 0.42, horn: Math.min(100, s.horn * 1.25) } : s); }
+  korna0(ac_, s) { // iki tonlu elektrikli korna: diyafram tiz harmonikleri öne çıkarır
     const t = ac.currentTime; if (ac_ && !this.kn) { const g = ac.createGain(), f = ac.createBiquadFilter(), h = ac.createBiquadFilter(), k = s.hornT; f.type = 'peaking'; f.frequency.value = 2100 * k; f.Q.value = 0.9; f.gain.value = 9; h.type = 'lowpass'; h.frequency.value = 5200; g.gain.value = 0; const o = [415, 520].map(q => { const x = ac.createOscillator(); x.type = 'sawtooth'; x.frequency.setValueAtTime(q * k * 0.94, t); x.frequency.exponentialRampToValueAtTime(q * k, t + 0.05); x.connect(f); x.start(); return x; }); f.connect(h); h.connect(g); g.connect(this.far); this.kn = { o, g }; }
     if (!this.kn) return; const K = this.kn; if (ac_) K.g.gain.setTargetAtTime(s.horn / 100 * 0.2 * this.near, t, 0.012); else { K.g.gain.setTargetAtTime(0, t, 0.02); for (const x of K.o) x.stop(t + 0.15); setTimeout(() => K.g.disconnect(), 400); this.kn = null; }
   }
@@ -111,7 +123,7 @@ function flame(v, a) {
   if (!view.cars.some(c => c.v === v)) return; if (!FL.length) { const g = new THREE.ConeGeometry(0.5, 1, 9, 1, true); g.translate(0, 0.5, 0); g.rotateX(-Math.PI / 2); for (let i = 0; i < 6; i++) { const G_ = new THREE.Group(), m = [[0xff7a1a, 0.6, 1], [0xffe9a8, 0.9, 0.55]].map(([c, o, k]) => { const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); q.scale.set(k, k, k); G_.add(q); return q; }); G_.visible = false; view.sc.add(G_); FL.push({ G: G_, m, l: 0 }); } }
   const E = view.cars.find(c => c.v === v).body.userData.exh || [[0.4, v.body.belly + 0.05, v.zr - 0.02]]; for (const e of E) { const f = FL[fi++ % FL.length]; Object.assign(f, { l: 0.09, v, e, a: a * (0.8 + Math.random() * 0.4), r: Math.random() * 6 }); }
 }
-function flames(dt) { for (const f of FL) { f.l -= dt; const on = f.l > 0; f.G.visible = on; if (!on) continue; const k = f.l / 0.09, p = f.v.pt(f.e), q = new THREE.Quaternion(...f.v.q); f.G.position.set(...p); f.G.quaternion.copy(q); const w = f.a * 0.16 * (0.6 + k * 0.5), l = f.a * (0.25 + 0.5 * k); f.G.scale.set(w, w, l); } }
+function flames(dt) { for (const f of FL) { f.l -= dt; const on = f.l > 0; f.G.visible = on; if (!on) continue; const k = f.l / 0.09, p = f.v.pt(f.e.slice(0, 3)), q = new THREE.Quaternion(...f.v.q); if (f.e.length > 3) q.multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(...f.e.slice(3)).normalize())); f.G.position.set(...p); f.G.quaternion.copy(q); const w = f.a * 0.16 * (0.6 + k * 0.5), l = f.a * (0.25 + 0.5 * k); f.G.scale.set(w, w, l); } }
 
 /* ---------- her kare ---------- */
 let dv = 0, dc = null, gv = 0;

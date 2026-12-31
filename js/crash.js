@@ -10,7 +10,8 @@ const GRID = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (co
 
 /* ---------- hasar ---------- */
 V_.prototype.dent = function (p, n, vn, k = 1) { // p, n: gövde ekseninde; vn: çarpma hızı m/s
-  const m = this.env.dmg ?? 1, d = Math.min(MAXD, 0.028 * (vn - 1.5) * k * m); if (!(d > 0.006) || this.ghost) return;
+  const m = this.env.dmg ?? 1, Z = this.body.mod; const TK = [1, 0.6, 0.35, 1, 1, 1.35]; if (p[1] < this.body.hood) { if (Z?.tampon && p[2] > this.zf - 0.5) k *= TK[Z.tampon]; if (Z?.arkat && p[2] < this.zr + 0.5) k *= TK[Z.arkat]; } if (Z?.yan && Math.abs(p[0]) > this.body.w * 0.38 && Math.abs(p[2]) < this.P.wb / 2) k *= 0.5; // koruma demirleri
+  const d = Math.min(MAXD, 0.028 * (vn - 1.5) * k * m); if (!(d > 0.006) || this.ghost) return;
   const L = this.dents || (this.dents = []), t = this.t; let b = null, bd = 0.3; for (const e of L) { const q = Math.hypot(e.p[0] - p[0], e.p[1] - p[1], e.p[2] - p[2]); if (q < bd && dt3(e.n, n) > 0.5) { bd = q; b = e; } }
   if (!b && L.length >= MAXN) { bd = 1e9; for (const e of L) { const q = Math.hypot(e.p[0] - p[0], e.p[1] - p[1], e.p[2] - p[2]); if (q < bd) { bd = q; b = e; } } }
   if (!b) { L.push({ p: [...p], n: [...n], r: 0.42 + Math.min(0.3, d * 1.3), d, hit: d, was: 0, t }); this.dmgV = (this.dmgV || 0) + 1; return; }

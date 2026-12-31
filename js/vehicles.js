@@ -131,13 +131,52 @@ const CARS = {
   konfor: { name: 'Pamuk salon', note: 'Aşırı yumuşak, sallanan kasa', body: { style: 'jeep', oto: 'konfor', w: 1.72, belly: 0, hood: 0.7, roof: 1.42, fo: 0.65, ro: 0.7, col: 0x7f9fa8, c2: 0x7f9fa8, rim: { n: 14, w: 0.07, col: 0xd5d6d3, bead: false } },
     P: { mass: 1700, comY: 0.42, wb: 2.8, track: 1.55, R: 0.38, W: 0.25, tq: 300 }, f: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 1, psi: 22 }, r: { type: 0, k: 14, cb: 700, cr: 1100, bump: 200, droop: 180, arb: 0, psi: 22 } },
 };
+// Modifiye parçaları: [anahtar, ad, sayfa, seçenekler]. Seçenek: [ad, etkisi, fabrika ayarına yaptığı değişiklik (P, id)]. İlk seçenek fabrikadır, saklanmaz.
+const iki = (P, f) => { f(P.f); f(P.r); };
+// Havalı korna ezgileri: [ad, dakikadaki vuruş, 'nota:vuruş …'] (- sus). Yalnız anonim ya da bu oyun için yazılmış ezgiler; telifli şarkı konmaz.
+const KORNA = [
+  ['Mafya filmi', 104, 'E4:1 A4:.5 B4:.5 C5:1.5 B4:.5 A4:1 F4:1 G#4:.5 A4:.5 B4:2 E5:1 D5:.5 C5:.5 B4:.5 G#4:.5 A4:2.5'],
+  ['La Cucaracha', 200, 'C4:.5 C4:.5 C4:.5 F4:1.5 A4:1 C4:.5 C4:.5 C4:.5 F4:1.5 A4:2 -:.5 F4:1 F4:.5 E4:.5 E4:.5 D4:.5 D4:.5 C4:2'],
+  ['Üsküdar', 112, 'G4:.75 D5:.25 D5:.5 D5:.5 Eb5:.25 D5:.25 Eb5:.25 F5:.25 D5:.5 D5:.5 C5:.75 C5:.25 Bb4:.5 C5:.5 D5:.25 Eb5:.25 D5:.25 C5:.25 Bb4:.25 A4:.25 G4:.9'],
+  ['Oyun havası', 250, 'A4:1 A4:.5 Bb4:.5 C#5:1 D5:1 E5:1 D5:1 C#5:1.5 D5:.5 E5:1 F5:.5 E5:.5 D5:1 C#5:1 Bb4:1 C#5:1 A4:3'],
+];
+const MODS = [
+  ['tampon', 'Ön tampon', 'gor', [['Fabrika', ''], ['Boru', 'Önden çarpmada hasar azalır. +22 kg', P => { P.mass += 22; P.comZ += 0.015; }], ['Çelik', 'Önden çarpmada hasar çok azalır. +45 kg, burun ağırlaşır', P => { P.mass += 45; P.comZ += 0.03; }], ['Gövde rengi', 'Fabrika tamponu gövde renginde boyanır'], ['Krom', 'Fabrika tamponu krom kaplanır'], ['Yok', 'Tampon sökülür. −14 kg, önden çarpmada daha çok hasar alır', P => { P.mass -= 14; P.comZ -= 0.01; }]]],
+  ['arkat', 'Arka tampon', 'gor', [['Fabrika', ''], ['Boru', 'Arkadan çarpmada hasar azalır. +20 kg', P => { P.mass += 20; P.comZ -= 0.015; }], ['Çelik', 'Arkadan çarpmada hasar çok azalır. +38 kg', P => { P.mass += 38; P.comZ -= 0.025; }], ['Gövde rengi', 'Fabrika tamponu gövde renginde boyanır'], ['Krom', 'Fabrika tamponu krom kaplanır'], ['Yok', 'Tampon sökülür. −12 kg, arkadan çarpmada daha çok hasar alır', P => { P.mass -= 12; P.comZ += 0.01; }]]],
+  ['uc', 'Egzoz ucu', 'gor', [['Fabrika', ''], ['Geniş', ''], ['Çift', ''], ['Oval', ''], ['Köşeli', ''], ['Yandan', 'Kapının altından, arka tekerin önünden çıkar']]],
+  ['ucr', 'Egzoz ucu rengi', 'gor', [['Krom', ''], ['Siyah', ''], ['Titanyum', ''], ['Bakır', '']]],
+  ['yan', 'Yan koruma', 'gor', [['Yok', ''], ['Basamaklı demir', 'Yandan çarpmada hasar azalır. +40 kg, altta durur', P => { P.mass += 40; P.comY -= 0.01; }]]],
+  ['raf', 'Tavan', 'gor', [['Boş', ''], ['Raf', '+30 kg, ağırlık merkezi biraz yükselir', P => { P.mass += 30; P.comY += 0.015; }], ['Yüklü raf', '+95 kg. Virajda daha çok yatar', P => { P.mass += 95; P.comY += 0.05; }]]],
+  ['bar', 'Far barı', 'gor', [['Yok', ''], ['Takılı', 'Farları açınca gece daha uzağı aydınlatır']]],
+  ['snork', 'Şnorkel', 'gor', [['Fabrika', ''], ['Takılı', 'Motor havayı tavandan alır, derin suda susmaz', P => { P.snork = true; }]]],
+  ['vinc', 'Vinç', 'gor', [['Standart', ''], ['Güçlü', 'Halatı yüzde 60 daha güçlü sarar. +30 kg', P => { P.mass += 30; P.comZ += 0.02; }]]],
+  ['kit', 'Yükseltme', 'perf', [['Fabrika', ''], ['4 cm', 'Altı daha az vurur, virajda biraz daha yatar', P => iki(P, a => { a.lift += 40; a.droop += 20; })], ['8 cm', 'Yüksek engelleri aşar, devrilmeye daha yatkın olur', P => iki(P, a => { a.lift += 80; a.droop += 40; })]]],
+  ['tekerlek', 'Lastik', 'perf', [['Fabrika', ''], ['Yol', 'Asfaltta daha iyi tutunur, çamurda zorlanır', P => { P.mu *= 1.1; P.lat *= 1.15; P.tread = Math.min(P.tread, 0.1); }], ['Arazi', 'Biraz büyük ve dişli. Toprakta iyi, asfaltta idare eder', P => { P.R *= 1.05; P.W *= 1.08; P.mUns *= 1.12; P.tread = Math.max(P.tread, 0.65); }], ['Çamur', 'Büyük ve derin dişli. Çamurda çok iyi, asfaltta kaygan', P => { P.R *= 1.1; P.W *= 1.15; P.mUns *= 1.25; P.tread = 1; }]]],
+  ['sok', 'Amortisör', 'perf', [['Fabrika', ''], ['Konfor', 'Yumuşak ve yaylı', P => iki(P, a => { a.k *= 0.88; a.cb *= 0.8; a.cr *= 0.85; })], ['Arazi', 'Uzun yol, sert darbede daha sakin', P => iki(P, a => { a.cb *= 1.25; a.cr *= 1.3; a.bump += 25; a.droop += 25; })], ['Spor', '2 cm alçak ve sert, virajda az yatar', P => iki(P, a => { a.k *= 1.35; a.cb *= 1.45; a.cr *= 1.45; a.arb = a.arb * 1.4 + 2; a.lift -= 20; })]]],
+  ['kilit', 'Diferansiyel', 'perf', [['Fabrika', ''], ['Yarım kilit', 'Bir teker boşa dönünce gücün bir kısmı ötekine gider', P => kilitle(P, 0.5)], ['Tam kilit', 'Teker havada kalsa da çeker, asfaltta dönmeyi zorlaştırır', P => kilitle(P, 1)]]],
+  ['motor', 'Motor', 'perf', [['Fabrika', ''], ['Yazılım', 'Yüzde 15 daha güçlü', P => { P.tq *= 1.15; }], ['Turbo', 'Yüzde 35 daha güçlü, güç biraz gecikerek gelir', P => { P.tq *= 1.35; P.turbo = Math.max(P.turbo, 0.55); }]]],
+  ['egzoz', 'Egzoz', 'perf', [['Fabrika', ''], ['Spor', 'Daha açık ve tok ses, yüzde 3 güç', P => { P.tq *= 1.03; }]]],
+  ['korna', 'Korna', 'perf', [['Fabrika', ''], ['Kamyon', 'Kalın havalı korna, bastığın sürece çalar'], ...KORNA.map(([n]) => [n, 'Bir dokunuşta baştan sona çalar, basılı tutunca tekrarlar, yeniden dokununca susar'])]],
+];
+const kilitle = (P, k) => { if (P.split > 0) P.df = Math.max(P.df, k); if (P.split < 1) P.dr = Math.max(P.dr, k); }; // yalnız çekişli aks
+const cleanMods = o => { const m = {}; for (const [k, , , L] of MODS) if (Number.isInteger(o?.[k]) && o[k] > 0 && o[k] < L.length) m[k] = o[k]; return m; };
+// parçaların takılı olduğu fabrika ayarı
+function modSetup(id, m) {
+  const P = makeSetup(id); m = cleanMods(m); for (const [k, , , L] of MODS) if (m[k]) L[m[k]][2]?.(P);
+  const lim = (o, its) => { for (const [k, , a, b, s] of its) if (typeof a === 'number' && typeof o[k] === 'number') o[k] = +Math.min(b, Math.max(a, s >= 1 ? Math.round(o[k]) : o[k])).toFixed(4); }; for (const g of Object.values(PARAMS)) lim(P, g.items); lim(P.f, AXLE_PARAMS); lim(P.r, AXLE_PARAMS); return P;
+}
+// parça değişince: elle ayarlanan değer korunur, yalnız parçanın farkı eklenir
+function modGec(P, id, m0, m1) {
+  const A = modSetup(id, m0), B = modSetup(id, m1), it = Object.fromEntries([...Object.values(PARAMS).flatMap(g => g.items), ...AXLE_PARAMS].map(i => [i[0], i]));
+  const f = (p, a, b) => { for (const k in a) { if (k === 'f' || k === 'r') { if (p[k]) f(p[k], a[k], b[k]); continue; } if (a[k] === b[k] || p[k] === undefined) continue; if (typeof a[k] !== 'number' || Math.abs(p[k] - a[k]) < 1e-3) p[k] = b[k]; else { const i = it[k]; p[k] = +Math.min(i[3], Math.max(i[2], p[k] + b[k] - a[k])).toFixed(4); } } }; f(P, A, B); return P;
+}
 // görünüm: gövde rengi, jant biçimi ve jant rengi. Boş alan fabrika görünümüdür
 const PAINT = [['Beyaz', 0xeeece6], ['Gümüş', 0xaeb4b8], ['Füme', 0x43484c], ['Siyah', 0x17181a], ['Bordo', 0x6e1522], ['Kırmızı', 0xb3211c], ['Turuncu', 0xd2611f], ['Sarı', 0xe0a71c], ['Bej', 0xc9b48c], ['Yeşil', 0x2f5a3c], ['Turkuaz', 0x2f8587], ['Mavi', 0x1f5c9e], ['Lacivert', 0x1b2a4a], ['Mor', 0x4d2f7d]];
 const RIMS = { celik: ['Çelik', { disc: 10, hole: 0.1 }], kapak: ['Tam kapak', { disc: 20, hole: 0.045, cap: true }], bes: ['5 kollu', { n: 5, w: 0.3 }], cift: ['Çift kollu', { n: 10, w: 0.13, pair: 0.16 }], sekiz: ['8 kollu', { n: 8, w: 0.15 }], tel: ['Çok kollu', { n: 18, w: 0.055 }], derin: ['Derin jant', { n: 6, w: 0.24, deep: true }] };
 const RCOL = [['Gümüş', 0xc9cbcc], ['Antrasit', 0x43474b], ['Siyah', 0x17181a], ['Beyaz', 0xecebe6], ['Altın', 0xb98a2a], ['Bronz', 0x7c5638], ['Kırmızı', 0xa51f1b]];
-const cleanLook = o => { const c = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null; return { c: c(o?.c), r: typeof o?.r === 'string' && Object.hasOwn(RIMS, o.r) ? o.r : null, rc: c(o?.rc) }; };
-function lookBody(id, look) { const B = CARS[id].body, L = cleanLook(look), K = L.r ? { bead: false, col: 0xc9cbcc, ...RIMS[L.r][1] } : { ...B.rim }; if (L.rc !== null) { K.col = L.rc; K.tint = true; } return { ...B, col: L.c ?? B.col, rim: K }; }
+const cleanLook = o => { const c = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null; return { c: c(o?.c), r: typeof o?.r === 'string' && Object.hasOwn(RIMS, o.r) ? o.r : null, rc: c(o?.rc), k: o?.k === 'mat' || o?.k === 'metalik' ? o.k : null, m: cleanMods(o?.m) }; };
+function lookBody(id, look) { const B = CARS[id].body, L = cleanLook(look), K = L.r ? { bead: false, col: 0xc9cbcc, ...RIMS[L.r][1] } : { ...B.rim }; if (L.rc !== null) { K.col = L.rc; K.tint = true; } return { ...B, col: L.c ?? B.col, rim: K, kap: L.k, mod: L.m }; }
 function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, cutRPM: c.P.rpmMax ?? BASE.rpmMax, f: AX(c.f), r: AX(c.r) }); }
 // Play sürümünde marka adı geçmez
 if (typeof navigator !== 'undefined' && / YaylanApp\//.test(navigator.userAgent || '')) { CARS.tofas.name = 'Köşeli sedan'; CARS.broadway.name = 'Doksanlar sedanı'; CARS.toros.name = 'Yetmişler sedanı'; }
-if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody };
+if (typeof module !== 'undefined') module.exports = { AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody, MODS, cleanMods, KORNA, modSetup, modGec };

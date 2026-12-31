@@ -81,6 +81,16 @@ class Vehicle {
     const u = this.speed(); if (Math.abs(u) < 2) return 0; const f = this.inv(this.v), slip = u > 0 ? Math.atan2(f[0], f[2]) : 0;
     return clamp((slip - 0.5 * dot(this.w, this.up()) * Math.sign(u)) * clamp((Math.abs(u) - 2) / 4, 0, 1), -0.6, 0.6) / Math.max(0.05, this.steerLim());
   }
+  // Viraj yardımı: tuş dönmek istediğin miktarı söyler, araç lastiğin tutabildiği en hızlı dönüşü yapar ve kuyruk kayarsa toplar.
+  // s: istenen direksiyon (-1..1), g: gaz. [direksiyon, gaz] döndürür. Asfaltta tam, yumuşak zeminde kaymaya daha çok izin verir.
+  yardim(s, g, dt = 1 / 60) {
+    const u = this.speed(), k = clamp((u - 5) / 6, 0, 1); if (!k || this.in.hb > 0.05) { this.yr = 0; return [s, g]; } const f = this.inv(this.v), r = dot(this.w, this.up()), a = this.P.wb / 2, lim = Math.max(0.05, this.steerLim()); let sert = 0, mu = 0, n = 0;
+    for (const w of this.wh) if (w.on) { n++; mu += this.env.S[w.surf].mu; if (w.surf === 7 || w.surf === 6) sert++; } if (!n) return [s, g]; sert /= n; // ağır araç ve tırtıklı lastik sert zeminde daha az tutar
+    mu = Math.min(1.2, mu / n * this.P.mu * (this.env.grip ?? 1) * Math.pow(this.M * this.env.g / 20000, -this.P.lsens) * (1 + (this.P.tread - 0.6) * (0.45 - 0.6 * sert)));
+    const G = mu * this.env.g, hed = clamp(s, -1, 1) * Math.min(0.78 * G / u, u * Math.tan(lim) / this.P.wb); this.yr = (this.yr || 0) + (hed - (this.yr || 0)) * (1 - Math.exp(-dt / 0.11));
+    const on = Math.atan2(f[0] + r * a, f[2]), arka = Math.abs(Math.atan2(f[0] - r * a, f[2])), al = 0.2 - 0.09 * sert, d = on + al * clamp(this.yr * u / G + 1.1 * (this.yr - r) * Math.min(1, u / 15), -1, 1);
+    return [clamp(s + (d / lim - s) * k, -1, 1), g * (1 - k * sert * clamp((arka - 0.1) / 0.14, 0, 0.85))];
+  }
   // el freni kolu (0-1) çekilirken zaman alır, bırakınca hemen iner
   hbKol(dt) { const h = clamp(this.in.hb, 0, 1), k = this.hbL ?? h; return this.hbL = h > k ? Math.min(h, k + dt / Math.max(0.05, this.P.hbS)) : Math.max(h, k - dt / 0.1); }
   // teker başına tork, 1× güçte ağırlığın yaklaşık yarısı kadar tutma kuvveti: kuru zeminde yaklaşık %50 eğim

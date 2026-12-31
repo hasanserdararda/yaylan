@@ -31,8 +31,13 @@
   const yon = (P, i, k = 1) => { const n = P.length, a = P[(i + n - k) % n], b = P[(i + k) % n]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
   const don = (P, i, k) => { const a = yon(P, (i + k) % P.length) - yon(P, (i + P.length - k) % P.length); return Math.atan2(Math.sin(a), Math.cos(a)); }; // artı: sola
   const yanda = (P, i, s) => { const y = yon(P, i), p = P[(i + P.length) % P.length]; return [p[0] + Math.cos(y) * s, p[1] - Math.sin(y) * s, y]; }; // artı: sol yan
-  function kerbler(w, P, hw, esik, k = 3, varMi = () => true) {
-    const n = P.length; for (let i = 0; i < n; i++) { const d = don(P, i, k); if (Math.abs(d) < esik || !varMi(i)) continue; const s = Math.sign(d) * (hw - 0.45), [x, z] = yanda(P, i, s), [u, v] = yanda(P, i + 1, s); w.add('kerb', (x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z), { l: Math.hypot(u - x, v - z) }); }
+  // yarıçapı r'den küçük köşeleri yerinde yumuşatır; yoksa yolun iç kenarı ve çizgisi kendi üstüne katlanır
+  const yumusat = (P, r) => { const n = P.length; for (let t = 0; t < 400; t++) { const K = new Set(); for (let i = 0; i < n; i++) { const a = P[(i + n - 2) % n], b = P[(i + 2) % n], d = Math.abs(don(P, i, 2)); if (d > Math.hypot(b[0] - a[0], b[1] - a[1]) / r) for (let j = -5; j <= 5; j++) K.add((i + j + n) % n); } if (!K.size) break; const Q = P.map(p => [...p]); for (const i of K) for (const c of [0, 1]) P[i][c] = Q[i][c] * 0.5 + (Q[(i + n - 1) % n][c] + Q[(i + 1) % n][c]) * 0.25; } return P; };
+  // kerbler: viraj içinde ve çıkışın dışında, asfaltın bittiği yerde başlayan kesintisiz şeritler. k: eğriliğin bakıldığı komşu, cik: çıkış boyu
+  function kerbler(P, hw, esik, k = 3, varMi = () => true, cik = 6) {
+    const n = P.length, D = P.map((_, i) => { const d = don(P, i, k); return Math.abs(d) >= esik && varMi(i) ? Math.sign(d) : 0; }), o = [];
+    const cek = (i0, i1, s) => { const K = []; for (let i = i0; i <= i1; i++) { if (!varMi((i + n) % n)) { if (K.length) break; continue; } const [x, z] = yanda(P, i + n, s * (hw + 0.2)); let e = 1e9; for (let j = i - 15; j < i + 15; j++) { const A = P[(j + 2 * n) % n], B = P[(j + 1 + 2 * n) % n], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); e = Math.min(e, Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t)); } if (e < hw + 0.05) continue; /* dar virajda iç kenar kendi üstüne katlanır */ const q = K[K.length - 1]; if (q && Math.hypot(x - q[0], z - q[1]) < 1) continue; K.push([x, z]); } if (K.length > 3) o.push({ kerb: true, P: egri(K, false, 0.6), w: 0.5, y: 0.035, ic: () => 7 }); };
+    for (let i = 0; i < n; i++) { if (!D[i] || D[i] === D[(i + n - 1) % n]) continue; let j = i; while (D[(j + 1) % n] === D[i] && j - i < n) j++; if (j - i < 2) continue; cek(i - 2, j + 2, D[i]); if (cik && !D[(j + 3) % n]) cek(j - 1, j + cik, -D[i]); } return o;
   }
   function agaclar(w, n, tohum, uygun) { const R = W.rng(tohum), H = w.terrain.half - 12; let k = 0, g = 0; while (k < n && g++ < n * 30) { const x = (R() * 2 - 1) * H, z = (R() * 2 - 1) * H; if (!uygun(x, z)) continue; w.add('agac', x, z, R() * 6, { h: 4.5 + R() * 4, w: 2 + R() * 1.4 }); k++; } }
 
@@ -50,16 +55,16 @@
   // 100 m'lik yükseklik ızgarası, kübik B-spline ile yumuşatılır; harita dışında da sürer
   const DN = 18, dem = (x, z) => { const u = Math.max(0, Math.min(DN - 1, (x + 850) / 100)), v = Math.max(0, Math.min(DN - 1, (z + 850) / 100)), i = Math.min(DN - 2, u | 0), j = Math.min(DN - 2, v | 0), B = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], p = B(u - i), q = B(v - j); let s = 0; const c = k => k < 0 ? 0 : k > DN - 1 ? DN - 1 : k; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) s += p[a] * q[b] * DEM[c(i + a - 1) + c(j + b - 1) * DN]; return s - 104; };
   let BAS = 0; // başlangıç çizgisinin sırası
-  const HW = 6.75, PW = 4; let pist, pit; const hat = () => { pist ||= egri(coz(PIST), true, 4); if (pit) return; pit = egri(coz(PIT), false, 4); let b = 1e9; pist.forEach((p, i) => { const d = Math.hypot(p[0] + 330, p[1] - 569.5); if (Math.cos(yon(pist, i) - 1.76) > 0.9 && d < b) { b = d; BAS = i; } }); };
-  const bant = () => { hat(); return [{ P: pit, w: PW, y: 0.015 }, { P: pist, w: HW, kapali: true, y: 0.03, finis: BAS + 4 }]; };
+  const HW = 6.75, PW = 4; let pist, pit; const hat = () => { pist ||= yumusat(egri(coz(PIST), true, 4), HW + 2.5); if (pit) return; pit = egri(coz(PIT), false, 4); let b = 1e9; pist.forEach((p, i) => { const d = Math.hypot(p[0] + 330, p[1] - 569.5); if (Math.cos(yon(pist, i) - 1.76) > 0.9 && d < b) { b = d; BAS = i; } }); };
+  let KB; const kb = () => { hat(); if (KB) return KB; const uzak = pist.map(p => pit.reduce((m, q) => Math.min(m, Math.hypot(p[0] - q[0], p[1] - q[1])), 1e9)); return KB = kerbler(pist, HW, 0.2, 3, i => uzak[i] > HW + PW + 3); };
+  const bant = () => { hat(); return [{ P: pit, w: PW, y: 0.015 }, { P: pist, w: HW, kapali: true, y: 0.03, finis: BAS + 4 }, ...kb()]; };
   W.COURSES.istanbul = { name: 'İstanbul yarış pisti', bant, uzak: dem, build(w) {
     hat(); const t = w.terrain = new W.Terrain(800, 2), P = w.path = pist, n = P.length, nz = W.noise2(53), N = t.n + 1;
-    const d = yolla(t, [{ P, w: HW, kapali: true }, { P: pit, w: PW }], 70);
+    const d = yolla(t, [{ P, w: HW, kapali: true }, { P: pit, w: PW }, ...kb()], 70);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * 2 - 800, z = j * 2 - 800, e = t.kenar[i + j * N]; t.h[i + j * N] = dem(x, z) + sm(10, 45, e) * (nz(x / 30, z / 30) - 0.5) * 2.6; }
     // viraj dışındaki çakıl kaçış alanları
     const kum = new Uint8Array(t.n * t.n); for (let i = 0; i < n; i++) { const k = don(P, i, 5); if (Math.abs(k) < 0.42) continue; for (let r = HW + 9; r < HW + 24; r += 1.5) { const [x, z] = yanda(P, i, -Math.sign(k) * r); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) { const q = Math.floor((x + 800) / 2) + a, s = Math.floor((z + 800) / 2) + c; if (q >= 0 && s >= 0 && q < 800 && s < 800) kum[q + s * 800] = 1; } } }
     for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) { const x = i * 2 - 799, z = j * 2 - 799, e = d(x, z); t.s[i + j * t.n] = e < 0 ? 7 : kum[i + j * t.n] && e > 7 ? 2 : 1; }
-    kerbler(w, P, HW, 0.2);
     // ana düzlük: başlangıç, pit binası, duvar, tribün
     const s = P[BAS], y = yon(P, BAS, 3); w.start = { x: s[0], z: s[1], yaw: y }; { const g = P[(BAS + 4) % n]; w.add('tak', g[0], g[1], y, { w: 2 * HW + 1.6, h: 6.2, l: 0.6 }); }
     const L = (a, o) => { const q = P[(BAS + a + n) % n], v = yon(P, (BAS + a + n) % n, 3); return [q[0] + Math.cos(v) * o, q[1] - Math.sin(v) * o, v]; }; // düzlük boyunca a, sola o
@@ -70,13 +75,13 @@
   } };
 
   /* ---------- rallikros ---------- */
-  W.COURSES.rallikros = { name: 'İstanbul rallikros', build(w) {
-    const G = 400, t = w.terrain = new W.Terrain(G, 1), P = egri(coz(RX), true, 3), n = P.length, J = egri(coz(JOKER), false, 3), Z = egri(coz(IZGARA), false, 3), nz = W.noise2(29), N = G + 1, k0 = Math.round(TOPRAK[0] / (RX.length / 2) * n), k1 = Math.round(TOPRAK[1] / (RX.length / 2) * n), HW = 5.6;
-    const top = i => i >= k0 && i < k1, d = yolla(t, [{ P, w: HW, kapali: true, ic: i => top(i) ? 0 : 7 }, { P: J, w: HW }, { P: Z, w: HW }], 60);
+  let RK = []; W.COURSES.rallikros = { name: 'İstanbul rallikros', bant: () => { if (!RK.length) W.COURSES.rallikros.build(new W.World()); return RK; }, build(w) {
+    const G = 400, t = w.terrain = new W.Terrain(G, 1), P = yumusat(egri(coz(RX), true, 3), 7.5), n = P.length, J = egri(coz(JOKER), false, 3), Z = egri(coz(IZGARA), false, 3), nz = W.noise2(29), N = G + 1, k0 = Math.round(TOPRAK[0] / (RX.length / 2) * n), k1 = Math.round(TOPRAK[1] / (RX.length / 2) * n), HW = 5.6;
+    const top = i => i >= k0 && i < k1, uz = P.map(p => Math.min(...[J, Z].map(Y => Y.reduce((m, q) => Math.min(m, Math.hypot(p[0] - q[0], p[1] - q[1])), 1e9)))); RK = kerbler(P, HW, 0.2, 3, i => !top(i) && !top((i + n - 4) % n) && !top((i + 4) % n) && uz[i] > 2 * HW + 1.5, 4);
+    const d = yolla(t, [{ P, w: HW, kapali: true, ic: i => top(i) ? 0 : 7 }, { P: J, w: HW }, { P: Z, w: HW }, ...RK], 60);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - 200, z = j - 200, k = i + j * N, e = t.kenar[k], u = Math.max(Math.abs(x), Math.abs(z)), yer = 3 + (nz(x / 130, z / 130) - 0.5) * 9, toz = t.ic[k] === 0 ? sm(3, -1.5, e) : 0;
       t.h[k] = mix(yer + sm(6, 26, e) * (nz(x / 17, z / 17) - 0.35) * 2.2, W.ova(x, z), sm(150, 194, u)) + toz * ((nz(x / 4.5, z / 4.5) - 0.5) * 0.2 + (nz(x / 1.7 + 5, z / 1.7) - 0.5) * 0.05); }
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = i - 199.5, z = j - 199.5, e = d(x, z), I = t.ic[Math.round(x + 200) + Math.round(z + 200) * N]; t.s[i + j * G] = e < 0 ? I : e < 2.2 && I === 0 ? 0 : 1; }
-    kerbler(w, P, HW, 0.2, 3, i => !top(i) && !top((i + n - 4) % n) && !top((i + 4) % n));
     const s = Z[2], y = Math.atan2(Z[4][0] - Z[1][0], Z[4][1] - Z[1][1]); w.start = { x: s[0], z: s[1], yaw: y }; { const g = Z[8]; w.add('tak', g[0], g[1], y, { w: 13.4, h: 5, l: 0.5 }); }
     // iç yayla joker arasına kapı konmaz: ikisinden de geçilebilir
     const jn = [J[0], J[J.length - 1]].map(q => { let b = 0, m = 1e9; P.forEach((p, i) => { const e = Math.hypot(p[0] - q[0], p[1] - q[1]); if (e < m) { m = e; b = i; } }); return b; }), arasi = i => i > Math.min(...jn) - 4 && i < Math.max(...jn) + 4;
@@ -87,6 +92,6 @@
     for (const [i, yan, l] of [[20, 1, 40], [36, 1, 40]]) { const [x, z, v] = yanda(P, i, -(HW + 19)); if (d(x, z) > 9) w.add('tribun', x, z, v, { l }); }
     agaclar(w, 120, 11, (x, z) => d(x, z) > 24);
   } };
-  const ort = { coz, egri, yolla, yon, don, yanda }; if (typeof window !== 'undefined') window.PISTORT = ort;
-  if (typeof module !== 'undefined') module.exports = { ort, yarisHatti: () => { hat(); return { P: pist, bas: BAS }; }, ralliHatti: () => egri(coz(RX), true, 3), istanbul: W.COURSES.istanbul, rallikros: W.COURSES.rallikros };
+  const ort = { kerbler, coz, egri, yolla, yon, don, yanda }; if (typeof window !== 'undefined') window.PISTORT = ort;
+  if (typeof module !== 'undefined') module.exports = { ort, yarisHatti: () => { hat(); return { P: pist, bas: BAS }; }, ralliHatti: () => yumusat(egri(coz(RX), true, 3), 7.5), istanbul: W.COURSES.istanbul, rallikros: W.COURSES.rallikros };
 })();

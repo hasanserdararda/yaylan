@@ -327,8 +327,9 @@
     const end = (a,r,h) => [x(.472)+r*cos(a),.31+r*sin(a)*.81+h*.586,zr-.115+r*sin(a)*.586-h*.81];
     const mouth = (m,prof) => grid(20,prof.length-1,(u,v)=>
       end(2*PI*u,...prof[Math.round(v*(prof.length-1))]),m,true);
-    mouth(M.chrome,[[.032,-.032],[.041,-.013],[.042,.039],[.039,.045],[.033,.045]]);
-    mouth(M.inner,[[.033,.045],[.032,.004],[0,.004]]);
+    k.kap('uc'); mouth(M.chrome,[[.032,-.032],[.041,-.013],[.042,.039],[.039,.045],[.033,.045]]);
+    mouth(M.inner,[[.033,.045],[.032,.004],[0,.004]]); k.kap();
+    (k.group.userData.exh ||= []).push([x(.472),.336,zr-.151,0,.586,-.81]);
   }
   // Plakalıklar ve ince boru tamponlar
   rbox(M.dark,.347,.122,.019,0,.48,zr-.009,.009);
@@ -341,6 +342,7 @@
     cyl(M.metal,.006,.008,s*.141,.499,zr-.024);
   }
   for (const dir of S) {
+    k.kap(dir>0 ? 'on' : 'arka', true);
     const z=dir>0 ? zf : zr, y=dir>0 ? .10 : .022;
     for (const s of S) {
       rbox(M.dark,.082,.063,.097,s*.373,.049,z-dir*.147,.009);
@@ -348,5 +350,6 @@
     }
     pipe([[-.362,.055,z-dir*.17],[-.459,y+.014,z+dir*.04],[-.386,y,z+dir*.11],
       [.386,y,z+dir*.11],[.459,y+.014,z+dir*.04],[.362,.055,z-dir*.17]],.019);
+    k.kap();
   }
 };

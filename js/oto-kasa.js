@@ -283,8 +283,8 @@
       raw(cap,M.chrome);
     }
   }
-  bumper(1);
-  bumper(-1);
+  k.kap('on', true); bumper(1); k.kap();
+  k.kap('arka', true); bumper(-1); k.kap();
 
   // Derinlikli, yuvarlatılmış pres çerçeveler. Son sıra gerekirse yüzü de kapatır.
   const nose = (x,y,o) => [x,y,front+o-0.023*x*x+0.026*(y-0.42)];
@@ -394,6 +394,7 @@
   }
   // Plakalık ve tampon bağlantıları
   const plateZ = zr-0.115;
+  k.kap('arka');
   rbox(M.dark,0.298,0.145,0.024,0,0.15,plateZ,0.011);
   rbox(M.white,0.281,0.128,0.006,0,0.15,plateZ-0.014,0.003);
   for (const s of S) {
@@ -401,8 +402,9 @@
     for (const x of [0.263,0.714]) {
       const dz = 0.024*(x/0.797)**2;
       cyl(M.chrome,0.012,0.011,s*x,0.145,zr-0.111+dz);
-      cyl(M.chrome,0.012,0.011,s*x,0.145,zf+0.082-dz);
+      k.kap('on'); cyl(M.chrome,0.012,0.011,s*x,0.145,zf+0.082-dz); k.kap('arka');
     }
   }
+  k.kap();
   exhaust(-0.476,zr-0.044);
 };

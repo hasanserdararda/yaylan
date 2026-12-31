@@ -330,7 +330,7 @@
       }
     }
   }
-  for (const d of S) bumper(d);
+  for (const d of S) { k.kap(d > 0 ? 'on' : 'arka', true); bumper(d); k.kap(); }
 
   // Kaputtan çıkan kompresör ve üç kelebekli emiş.
   const iz = ax-0.085, iy = hood+0.007;
@@ -372,7 +372,7 @@
     const foot = [s*0.51,1.127,zr+0.211];
     bar([s*0.681,topBar-0.087,hoop],foot,0.026,M.dark);
     cyl(M.metal,0.056,0.073,foot[0],1.121,foot[2],'y');
-    const stack = [[0.061,1.07],[0.061,tip-0.095],[0.066,tip-0.04],[0.067,tip],
+    /* dik boru */ const stack = [[0.061,1.07],[0.061,tip-0.095],[0.066,tip-0.04],[0.067,tip],
       [0.064,tip+0.004],[0.057,tip+0.004],[0.055,tip-0.002],[0.055,tip-0.07]];
     grid(24,stack.length-1,(u,v) => {
       const [r,y] = stack[round(v*(stack.length-1))];
@@ -387,7 +387,7 @@
         rbox(M.inner,0.012,0.025,0.009,x+s*0.019,1.26+j*0.05,z+d*0.059,0.002);
       }
     }
-    (group.userData.exh ||= []).push([x,tip,z]);
+    (group.userData.exh ||= []).push([x,tip,z,0,1,0]);
   }
   for (let i=-3;i<=3;i++)
     rbox(M.metal,0.027,0.016,bed-back-0.06,i*0.091,bedY+0.004,(bed+back)/2,0.004);

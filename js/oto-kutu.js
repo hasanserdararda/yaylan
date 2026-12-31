@@ -112,8 +112,8 @@
     }
     raw(caps, M.dark);
   }
-  bumper(1, 0.162);
-  bumper(-1, 0.164);
+  k.kap('on', true); bumper(1, 0.162); k.kap();
+  k.kap('arka', true); bumper(-1, 0.164); k.kap();
 
   // Alt etek ve ön hava yönlendiricisi.
   function apron(d, section, m) {
@@ -203,11 +203,15 @@
       }),0.00078,M.white,4);
     }
     const signal = (x,y,o) => [x,y,zf+0.111-0.016*(x/0.721)**2 + o];
+    k.kap('on');
     tile(signal,1,M.inner,x,0.151,0.081,0.03,0.008,-0.01,0.004);
     tile(signal,1,M.amber,x,0.151,0.067,0.019,0.005,0.003,0.006);
+    k.kap();
   }
+  k.kap('on');
   rbox(M.dark,0.478,0.124,0.048,0,0.073,zf+0.057,0.006);
   rbox(M.white,0.46,0.105,0.006,0,0.073,zf+0.082,0.002);
+  k.kap();
 
   // Dik bagaj kapağı, plakalık ve iki katlı stop grubu.
   const back = (x,y,o) => [x,y,R.faceZ(x,y,-1)-o];

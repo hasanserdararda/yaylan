@@ -363,7 +363,7 @@ const COURSES = {
       return smooth(-88, -64, z) * (smooth(0, 1, d) * (2.5 + 2.7 * nz(u / 38 + 7, v / 32)) + nz(u / 53, v / 48) * 7 - 3); }, (x, z) => nz((x + z * 0.4) / 14, (z - x * 0.4) / 9) > 0.79 ? 0 : 2);
     w.add('kapi', 0, -70); w.add('kapi', 25, 0); w.add('kapi', -20, 60, 2.6); for (const [x, z, h] of [[-30, -30, 1.4], [40, 40, 2], [-50, 20, 1.6], [15, 75, 1]]) w.add('kaya', x, z, 0, { w: h * 2, h });
   } },
-  drift: { name: 'Drift pisti', build(w) { // geniş asfalt: keskin dönüşler, S'ler, ortada daire çizme alanı
+  drift: { name: 'Drift pisti', bant: () => { const w = new World(); COURSES.drift.build(w); const K = typeof window !== 'undefined' && window.PISTORT; return K ? K.kerbler(w.terrain.loop, 5.55, 0.42, 3, () => true, 0) : null; }, build(w) { // geniş asfalt: keskin dönüşler, S'ler, ortada daire çizme alanı
     const nz = noise2(12); w.terrain = new Terrain(200, 1); w.drift = true;
     const P = [[-70, -70], [-20, -76], [35, -70], [74, -52], [70, -18], [36, -8], [28, 14], [58, 34], [66, 64], [34, 78], [4, 60], [-6, 28], [-30, 14], [-48, 34], [-65, 68], [-85, 49], [-80, 0], [-86, -44]], K = P.length, path = [];
     for (let i = 0; i < K; i++) for (let s = 0; s < 14; s++) { const t = s / 14, q = k => P[(i + k + K) % K], f = c => 0.5 * (2 * q(0)[c] + (q(1)[c] - q(-1)[c]) * t + (2 * q(-1)[c] - 5 * q(0)[c] + 4 * q(1)[c] - q(2)[c]) * t * t + (3 * q(0)[c] - q(-1)[c] - 3 * q(1)[c] + q(2)[c]) * t * t * t); path.push([f(0), f(1)]); }
@@ -376,9 +376,6 @@ const COURSES = {
       return join(Math.sqrt(b), join(pad, spur, 7), 8); };
     fillTerrain(w.terrain, (x, z) => smooth(9, 26, near(x, z)) * (0.3 + nz(x / 24, z / 24) * 4), (x, z) => { const d = near(x, z); road[x + 99.5 + (z + 99.5) * 200] = d; return d < W ? 7 : d < W + 1.6 ? 0 : 1; });
     const at = i => { const a = path[(i + n - 1) % n], b = path[(i + n + 1) % n]; return [...path[(i + n) % n], Math.atan2(b[0] - a[0], b[1] - a[1])]; };
-    const edge = (i, s) => { const [x, z, y] = at(i); return [x + Math.cos(y) * s * 5.55, z - Math.sin(y) * s * 5.55]; };
-    for (let i = 0; i < n; i++) { const turn = at(i + 3)[2] - at(i - 3)[2], t = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(t) < 0.42) continue;
-      const s = Math.sign(t), [x, z] = edge(i, s), [u, v] = edge(i + 1, s); w.add('kerb', (x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z), { l: Math.hypot(u - x, v - z) }); }
     const s = at(9); w.start = { x: s[0], z: s[1], yaw: s[2] }; for (const i of [18, 56, 92, 130, 172, 215, 250, 8]) { const g = at(i); w.add('kapi', g[0], g[1], g[2], { w: 13 }); }
     scatterTrees(w, 90, 5, (x, z) => near(x, z) > 15);
   } },

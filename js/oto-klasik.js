@@ -215,11 +215,13 @@
         cyl(d>0?M.metal:M.rim,0.011,0.009,s*x,y,d*(z+0.003),'z',0.011,6);
     }
   }
-  bumper(1,0.137,M.rim);
-  bumper(-1,0.116,M.dark);
+  k.kap('on', true); bumper(1,0.137,M.rim); k.kap();
+  k.kap('arka', true); bumper(-1,0.116,M.dark); k.kap();
   rbox(M.body,0.763,0.032,0.183,0,0.185,grilleZ+0.088,0.005);
+  k.kap('on');
   rbox(M.dark,0.452,0.116,0.013,0,0.139,zf+0.118,0.004);
   rbox(M.white,0.436,0.1,0.006,0,0.139,zf+0.127,0.002);
+  k.kap();
 
   // İçerideki radyatör, tel kafes ve daralan alüminyum çerçeve.
   const gy = 0.447, gz = grilleZ + 0.012;

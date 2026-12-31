@@ -214,7 +214,7 @@
       raw(a,M.dark,0.88);
     }
   }
-  for (const d of S) bumper(d);
+  for (const d of S) { k.kap(d > 0 ? 'on' : 'arka', true); bumper(d); k.kap(); }
 
   // Izgara ve aydınlatma grupları, yüzün kendi eğiminde.
   const point = (d,x,y,o) => [x,y,face(d,x,y)+d*o];
@@ -273,6 +273,7 @@
       },M.white);
     }
   }
+  k.kap('on');
   rbox(M.dark,0.426,0.119,0.024,0,0.13,bumperZ(1,0),0.009);
   rbox(M.white,0.405,0.096,0.006,0,0.13,bumperZ(1,0)+0.014,0.002);
 
@@ -292,6 +293,7 @@
     rbox(M.inner,0.044,0.096,0.116,s*0.147,0.117,zf+0.044,0.005);
     cyl(M.metal,0.005,0.006,s*0.158,0.154,bumperZ(1,0)+0.018,'z',0.005,10);
   }
+  k.kap();
 
   // İki parçalı kapak, üst kilit ve plaka yuvası.
   const rear = (x,y,o=0) => point(-1,x,y,o);

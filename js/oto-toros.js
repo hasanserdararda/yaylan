@@ -169,7 +169,7 @@
       raw(A, M.two, 0.7);
     }
   }
-  for (const d of S) bumper(d);
+  for (const d of S) { k.kap(d > 0 ? 'on' : 'arka', true); bumper(d); k.kap(); }
 
   // Burun ve arka yüzdeki parçalar sacın yatıklığını izler.
   function inset(d, mat, x0, x1, lo, hi, r, off, map = face) {
@@ -229,6 +229,7 @@
     headlight(s*0.608, 0.073);
     const x = s*0.553;
     const indicator = (d, x, y) => bumperZ(d, x) - 0.009 + 0.06*(y-0.077);
+    k.kap('on');
     inset(1, M.inner, x-0.09, x+0.09, 0.042, 0.119, 0.012, 0.002, indicator);
     inset(1, M.amber, x-0.08, x+0.08, 0.051, 0.11, 0.008, 0.005, indicator);
     const park = x - s*0.062;
@@ -237,13 +238,14 @@
       const p = x + s*i*0.019;
       inset(1, M.lens, p-0.001, p+0.001, 0.056, 0.104, 0.0008, 0.007, indicator);
     }
+    k.kap();
   }
   const plate = (d, y, z) => {
     const tilt = (a, h, q) => [a, h, q + (d < 0 ? h*0.24 : 0)];
     rbox(M.dark, 0.477, 0.119, 0.024, 0, y, z, 0.009, tilt);
     rbox(M.white, 0.457, 0.098, 0.005, 0, y, z+d*0.013, 0.002, tilt);
   };
-  plate(1, 0.079, bumperZ(1, 0));
+  k.kap('on'); plate(1, 0.079, bumperZ(1, 0)); k.kap();
 
   // Stoplar üstte iki renk, altta boydan boya kırmızı.
   inset(-1, M.dark, -0.704, 0.704, 0.179, 0.413, 0.003, 0.004);

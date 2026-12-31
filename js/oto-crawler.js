@@ -274,8 +274,8 @@
     }
     raw(A,M.two,0.86);
   }
-  bumper(1,0.36);
-  bumper(-1,0.367);
+  k.kap('on', true); bumper(1,0.36); k.kap();
+  k.kap('arka', true); bumper(-1,0.367); k.kap();
   // Alın koruması, dört optikli LED'ler ve petekli hava girişi.
   const lightY = 0.552, face = tip+0.012;
   const guard = s => [[s*0.347,0.38,zf-0.019],[s*0.301,0.626,zf-0.057]];

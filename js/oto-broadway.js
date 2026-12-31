@@ -46,6 +46,7 @@
   ];
   const sweep = x => 0.027 * (x / 0.703) ** 2;
   for (const d of S) {
+    k.kap(d > 0 ? 'on' : 'arka', true);
     const end = d > 0 ? zf : -zr;
     const pt = (i, j) => {
       const [h, inset, width] = profile[j];
@@ -82,6 +83,7 @@
       }
       for (const [m, a] of strips) raw(a, m, 0.83);
     }
+    k.kap();
   }
 
   // Far ve stopların açınımı. Dış uç çeyrek yayla yan saca döner.
@@ -176,9 +178,10 @@
     rbox(M.dark, 0.508, 0.124, 0.052, 0, y, z - d * 0.0165, 0.008);
     rbox(M.white, 0.486, 0.104, 0.005, 0, y, z + 0.011 * d, 0.002);
   };
-  plate(zf + 0.006, 0.143, 1);
+  k.kap('on'); plate(zf + 0.006, 0.143, 1); k.kap();
   plate(back - 0.061, 0.395, -1);
   // Alt hava girişi ve sisler
+  k.kap('on');
   const inlet = (m, l, r, lo, hi, h) => grid(18, 1, (u, v) => {
     const x = mix(l, r, u), y = mix(lo, hi, v);
     return [x, y, zf - 0.055 + (y - 0.058) * 0.423 - sweep(x) + h];
@@ -209,6 +212,7 @@
   for (const x of [-0.445, -0.33, -0.218, -0.1, 0, 0.1, 0.218, 0.33, 0.445])
     grid(1, 1, (u, v) => [x + 0.009 * u, 0.038 + 0.082 * v, zf - 0.048 + 0.035 * v - sweep(x)], M.two);
   for (const y of [0.062, 0.09]) inlet(M.two, -0.49, 0.49, y, y + 0.007, 0.018);
+  k.kap();
 
   // Kapı aralıkları, omuz ve koruma çıtası
   const mid = mix(g0, g1, 0.563), door = -1.205;

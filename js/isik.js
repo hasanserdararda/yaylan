@@ -40,7 +40,7 @@ const D0 = { far: 0, sel: false, sol: false, sag: false, korna: false, fren: fal
 const H = Array.from({ length: window.MOB?.on ? 1 : 2 }, () => { const l = new T.SpotLight(0xffefd2, 0, 60, 0.6, 0.75, 1.25); l.visible = false; view.sc.add(l, l.target); return l; });
 function huzme() {
   const gece = (G.O.gece || 0) > 0.15, L = gece ? view.cars.filter(c => { const I = c.v.isik; return I && (I.far || I.sel) && c.v.p[1] > -100; }).sort((a, b) => (b.v === G.car) - (a.v === G.car) || K.set(...a.v.p).distanceTo(view.cam.position) - K.set(...b.v.p).distanceTo(view.cam.position)) : [];
-  H.forEach((l, i) => { const c = L[i]; if (l.visible !== !!c) l.visible = !!c; if (!c) return; const v = c.v, I = v.isik, u = I.sel || I.far === 2, y = c.isk?.y ?? 0.4, z = (c.isk?.z ?? v.zf) + 0.05; l.position.set(...v.pt([0, y, z])); l.target.position.set(...v.pt([0, y - (u ? 0.35 : 1.1), z + 12])); l.intensity = u ? 60 : 30; l.distance = u ? 130 : 48; l.angle = u ? 0.42 : 0.58; });
+  H.forEach((l, i) => { const c = L[i]; if (l.visible !== !!c) l.visible = !!c; if (!c) return; const v = c.v, I = v.isik, u = I.sel || I.far === 2, y = c.isk?.y ?? 0.4, z = (c.isk?.z ?? v.zf) + 0.05; l.position.set(...v.pt([0, y, z])); l.target.position.set(...v.pt([0, y - (u ? 0.35 : 1.1), z + 12])); const bar = v.body.mod?.bar; l.intensity = (u ? 60 : 30) * (bar ? 1.7 : 1); l.distance = (u ? 130 : 48) * (bar ? 1.35 : 1); l.angle = (u ? 0.42 : 0.58) * (bar ? 1.2 : 1); });
 }
 
 /* ---------- her kare ---------- */
