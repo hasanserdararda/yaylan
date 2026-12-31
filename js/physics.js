@@ -55,7 +55,7 @@ class Vehicle {
   pt(a) { const g = this.dir([a[0] - this.com[0], a[1] - this.com[1], a[2] - this.com[2]]); return [g[0] + this.p[0], g[1] + this.p[1], g[2] + this.p[2]]; }
   place(x, z, yaw) { // dört tekerin bastığı yüzeye paralel yerleştir
     const P = this.P, W = this.env.world, T = W.terrain, s = Math.sin(yaw), c = Math.cos(yaw);
-    this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.steer = 0; this.broken = false; this.fresh = true; this.ready = false;
+    this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.steer = this.yr = this.ds = this.sz = this.smu = 0; this.broken = false; this.fresh = true; this.ready = false;
     const at = (a, b) => { const lx = a * P.track / 2, lz = b * P.wb / 2, X = x + lx * c + lz * s, Z = z - lx * s + lz * c; let h = T.height(X, Z); for (const o of W.near(X, Z, h, 0.5)) { if (o.ob.type === 'agac') continue; let lo = h, hi = h + 6; const inside = y => { for (let i = 0; i < o.pl.length; i += 4) if (o.pl[i] * X + o.pl[i + 1] * y + o.pl[i + 2] * Z > o.pl[i + 3]) return false; return true; }; for (let y = hi; y > lo; y -= 0.05) if (inside(y)) { h = y; break; } } return h; };
     const H = [at(1, 1), at(-1, 1), at(1, -1), at(-1, -1)], pit = Math.atan((H[0] + H[1] - H[2] - H[3]) / 2 / P.wb), rol = Math.atan((H[0] + H[2] - H[1] - H[3]) / 2 / P.track);
     const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -81,19 +81,26 @@ class Vehicle {
     const u = this.speed(); if (Math.abs(u) < 2) return 0; const f = this.inv(this.v), slip = u > 0 ? Math.atan2(f[0], f[2]) : 0;
     return clamp((slip - 0.5 * dot(this.w, this.up()) * Math.sign(u)) * clamp((Math.abs(u) - 2) / 4, 0, 1), -0.6, 0.6) / Math.max(0.05, this.steerLim());
   }
-  // Viraj yardımı: tuş dönmek istediğin miktarı söyler, araç lastiğin tutabildiği en hızlı dönüşü yapar ve kuyruk kayarsa toplar.
-  // s: istenen direksiyon (-1..1), g: gaz. [direksiyon, gaz, fren] döndürür. el: direksiyonu oyuncu tutuyor (kendi düzeltmesi değil). Asfaltta tam, yumuşak zeminde kaymaya daha çok izin verir.
-  yardim(s, g, dt = 1 / 60, el = true) {
-    const u = this.speed(), k = clamp((u - 5) / 6, 0, 1); if (!k || this.in.hb > 0.05) { this.yr = this.ds = 0; return [s, g, 0]; } if (el) s = clamp(s + (Math.tanh(2.2 * s) / 0.9757 - s) * k, -1, 1); const f = this.inv(this.v), r = dot(this.w, this.up()), a = this.P.wb / 2, lim = Math.max(0.05, this.steerLim()); let sert = 0, mu = 0, n = 0;
-    for (const w of this.wh) if (w.on) { n++; mu += this.env.S[w.surf].mu; if (w.surf === 7 || w.surf === 6) sert++; } if (!n) return [s, g, 0]; sert /= n; // ağır araç ve tırtıklı lastik sert zeminde daha az tutar
-    mu = Math.min(1.2, mu / n * this.P.mu * (this.env.grip ?? 1) * Math.pow(this.M * this.env.g / 20000, -this.P.lsens) * (1 + (this.P.tread - 0.6) * (0.45 - 0.6 * sert)));
-    const G = mu * this.env.g, hed = clamp(s, -1, 1) * Math.min((0.78 + 0.07 * sert) * G / u, u * Math.tan(lim) / this.P.wb); this.yr = (this.yr || 0) + (hed - (this.yr || 0)) * (1 - Math.exp(-dt / 0.08));
-    const on = Math.atan2(f[0] + r * a, f[2]), arka = Math.abs(Math.atan2(f[0] - r * a, f[2])), al = 0.2 - 0.09 * sert, d = on + al * clamp(this.yr * u / G + 1.1 * (this.yr - r) * Math.min(1, u / 15), -1, 1);
-    // sonuna kadar çevrilmiş ama yol dar geliyorsa gaz kesilir, hafif fren yapılır: hız düştükçe araç daha dar döner
-    // Kısa dokunuşta karışmaz: aynı yöne basılı tutuldukça artar, bırakınca ya da arka kayınca hemen kalkar.
-    const ist = el && Math.abs(s) > 0.7 && s * (this.dy || s) > 0 ? 1 : 0; this.dy = s; this.ds = ist ? Math.min(1, (this.ds || 0) + dt / 0.75) : 0;
-    const dar = k * clamp((this.ds - 0.4) / 0.5, 0, 1) * clamp((Math.min(u, 25) - 9) / 8, 0, 1) * (1 - clamp((arka - 0.05) / 0.07, 0, 1));
-    return [clamp(s + (d / lim - s) * k, -1, 1), g * (1 - k * sert * clamp((arka - 0.1) / 0.14, 0, 0.85)) * (1 - Math.min(1, dar * 1.6)), 0.3 * dar];
+  // Asfalt direksiyon desteği: tuşu sürücü eli gibi direksiyona çevirir. Gaza, frene ve araca gelen kuvvetlere karışmaz.
+  // Yalnız asfalt ve kayada çalışır; toprak, çim, kum, çamur ve karda direksiyon hamdır, kaydırmak ve toplamak sürücüye kalır.
+  // Kısa dokunuş küçük düzeltmedir. Basılı tutuldukça ön lastik en çok tuttuğu kayma açısına (yaklaşık 11°) gider, onu aşıp boşa kaymaz.
+  // s: istenen direksiyon (-1..1). el: direksiyonu oyuncu tutuyor (kendi düzeltmesi değil)
+  suz(s, dt = 1 / 60, el = true) {
+    const P = this.P, u = this.speed(); let n = 0, sert = 0, mu = 0;
+    for (const w of this.wh) if (w.on) { n++; if (w.surf === 7 || w.surf === 6) { sert++; mu += this.env.S[w.surf].mu * (1 - 0.75 * (w.aqua || 0)); } }
+    // zemin değişince pay yavaşça geçer, tutunma son ölçülen değerde kalır. Havada ikisi de korunur
+    if (n) this.sz = (this.sz || 0) + (sert / n - (this.sz || 0)) * (1 - Math.exp(-dt / 0.15)); if (sert) this.smu = mu / sert;
+    const k = clamp((u - 5) / 6, 0, 1) * (this.sz || 0); if (k < 0.01 || !this.smu || this.in.hb > 0.05) { this.yr = this.ds = 0; return s; }
+    s = clamp(s, -1, 1); if (el) s = clamp(s + (Math.tanh(2.2 * s) / 0.9757 - s) * k, -1, 1);
+    const f = this.inv(this.v), r = dot(this.w, this.up()), lim = Math.max(0.05, this.steerLim()), G = this.env.g * clamp(this.smu * P.mu * (this.env.grip ?? 1) * Math.pow(this.M * this.env.g / 20000, -P.lsens) * (1.09 - 0.15 * P.tread), 0.05, 1.2);
+    const on = Math.atan2(f[0] + r * (P.wb / 2 - this.com[2]), u), arka = Math.atan2(f[0] - r * (P.wb / 2 + this.com[2]), u) - this.steer * P.steerR; // aksların gittiği yön
+    this.ds = el && Math.abs(s) > 0.05 && s * (this.ds || 0) >= 0 ? Math.sign(s) * Math.min(2, Math.abs(this.ds || 0) + dt) : 0;
+    // çek: ön teker çekiyorsa gazla burun dışarı kayar, uzun basışta daha çok açı ve arka kayması verilir. Arkadan itişte arkayı gaz açar, gerekmez
+    const t = Math.abs(this.ds), cek = P.steerR ? 0 : clamp(2 * P.split, 0, 1);
+    const B = clamp((t - 0.25) / 0.45, 0, 1) * (1 - clamp((-Math.sign(s) * arka - 0.07 - 0.15 * cek * clamp((t - 0.8) / 0.6, 0, 1)) / 0.08, 0, 1)); // arka açıldıkça fazlası geri alınır
+    const hed = s * Math.min((0.78 + (0.27 + 0.3 * cek) * B) * G / u, u * Math.tan(lim) / P.wb); this.yr = (this.yr || 0) + (hed - (this.yr || 0)) * (1 - Math.exp(-dt / (P.steerR ? 0.11 : 0.1)));
+    const d = on + (0.11 + (0.08 + 0.06 * cek) * B) * clamp(this.yr * u / G + 1.1 * (this.yr - r) * Math.min(1, u / 15), -1, 1);
+    return clamp(s + (d / lim - s) * k, -1, 1);
   }
   // el freni kolu (0-1) çekilirken zaman alır, bırakınca hemen iner
   hbKol(dt) { const h = clamp(this.in.hb, 0, 1), k = this.hbL ?? h; return this.hbL = h > k ? Math.min(h, k + dt / Math.max(0.05, this.P.hbS)) : Math.max(h, k - dt / 0.1); }
@@ -186,7 +193,7 @@ class Vehicle {
         // kendini doğrultma momenti: yan kuvvet temas izinin arkasında doğar, tutunma bitince kaybolur
         const tr = Math.sqrt(2 * Re * maxD) / 3 * Math.max(0, 1 - w.use) * rolling * Math.sign(roll), Mz = -tr * Fy; for (let i = 0; i < 3; i++) this.To[i] += n[i] * Mz;
         w.Mk = Mz - Fy * Re * Math.tan(P.caster * Math.PI / 180) * rolling - w.side * P.scrub * w.Lon;
-        w.hot = Math.hypot(Fx, Fy) * slipV * 0.5 + w.rr * Math.abs(w.om) * 0.6;
+        w.hot = Math.max(0, -Fx * sx - Fy * vy) * 0.5 + w.rr * Math.abs(w.om) * 0.6;
         w.sv = slipV; W.push(best, -F[0], -F[1], -F[2], c[0], c[1], c[2]);
       }
     } else { w.dx *= 0.98; w.dy *= 0.98; w.rr = 1; w.Mc = 0; w.slip = 0; w.sv = 0; w.use = 0; w.Lat = w.Lon = 0; }
