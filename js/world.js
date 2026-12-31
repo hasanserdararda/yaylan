@@ -28,6 +28,8 @@ class Terrain {
     this.s = new Uint8Array(n * n);
     // tekerlek izleri: rut metre cinsinden derinlik (eksi: kenara yığılan toprak), trk iz koyuluğu
     this.rn = 2048; this.rc = 2 * this.half / this.rn; this.rut = new Float32Array(this.rn * this.rn); this.trk = new Uint8Array(this.rn * this.rn); this.dirty = [];
+    // iz ömrü: harita 16'lık karolara ayrılır; yalnız izli karoların sırası tutulur, en eskisi IZ_BOY metre sonra silinir
+    this.odo = 0; this.yas = new Float32Array((this.rn >> 4) ** 2).fill(-1); this.izQ = []; this.izS = [];
   }
   // Pürüzsüz yüzey: ikinci dereceden B-spline (9 nokta). Görüntüdeki gölgelendirici aynı formülü kullanır.
   height(x, z) {
@@ -37,12 +39,30 @@ class Terrain {
     const s = u - i, t = v - j, a0 = 0.5 * (0.5 - s) * (0.5 - s), a1 = 0.75 - s * s, a2 = 0.5 * (0.5 + s) * (0.5 + s), k = i + j * N;
     return 0.5 * (0.5 - t) * (0.5 - t) * (a0 * h[k - N - 1] + a1 * h[k - N] + a2 * h[k - N + 1]) + (0.75 - t * t) * (a0 * h[k - 1] + a1 * h[k] + a2 * h[k + 1]) + 0.5 * (0.5 + t) * (0.5 + t) * (a0 * h[k + N - 1] + a1 * h[k + N] + a2 * h[k + N + 1]);
   }
+  // Dik kenarlardaki ızgara basamaklarını giderir: yükseklik yalnız eşyükselti çizgisi boyunca yumuşatılır, eğimin dikliği ve düz yerler değişmez.
+  kenarYumusat(tur = 14, izin = null, azami = 1.4) {
+    const h0 = this.h.slice(), n = this.n, N = n + 1, h = this.h, e = this.cell; let L = null;
+    for (let it = 0; it < tur; it++) {
+      if (it % 4 === 0) { L = []; for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const k = i + j * N; if (izin && !izin(k)) continue; const a = Math.max(Math.abs(h[k + 1] - h[k]), Math.abs(h[k - 1] - h[k]), Math.abs(h[k + N] - h[k]), Math.abs(h[k - N] - h[k])) / e; if (a > 0.55) L.push(k); } }
+      const D = new Float32Array(L.length);
+      for (let q = 0; q < L.length; q++) { const k = L[q], c = h[k], gx = (2 * (h[k + 1] - h[k - 1]) + h[k + 1 + N] - h[k - 1 + N] + h[k + 1 - N] - h[k - 1 - N]) / 8, gz = (2 * (h[k + N] - h[k - N]) + h[k + N + 1] - h[k - N + 1] + h[k + N - 1] - h[k - N - 1]) / 8, g = gx * gx + gz * gz, u = Math.sqrt(g) / e; if (u < 0.5) continue; const xx = h[k + 1] - 2 * c + h[k - 1], zz = h[k + N] - 2 * c + h[k - N], xz = (h[k + N + 1] - h[k + N - 1] - h[k - N + 1] + h[k - N - 1]) / 4; D[q] = 0.3 * smooth(0.5, 1.1, u) * (xx * gz * gz - 2 * xz * gx * gz + zz * gx * gx) / g; }
+      for (let q = 0; q < L.length; q++) { const k = L[q]; h[k] = Math.max(h0[k] - azami, Math.min(h0[k] + azami, h[k] + D[q])); }
+    }
+  }
   normal(x, z, out) {
     const e = 0.04, gx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e), gz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e), l = 1 / Math.sqrt(1 + gx * gx + gz * gz);
     out[0] = -gx * l; out[1] = l; out[2] = -gz * l; return out;
   }
   rutAt(x, z) { const n = this.rn, i = ((x + this.half) / this.rc) | 0, j = ((z + this.half) / this.rc) | 0; return i < 0 || j < 0 || i >= n || j >= n ? 0 : this.rut[i + j * n]; }
-  clearRuts() { this.rut.fill(0); this.trk.fill(0); this.dirty = [[0, 0, this.rn, this.rn]]; }
+  // d: bu karede gidilen yol. Süresi dolan karolar birkaç adımda soldurulur; dönen liste ekran kartına gönderilecek karolardır
+  izYasla(d, boy = 260, cok = 12) {
+    this.odo += d; const Q = this.izQ, S = this.izS, n = this.rn, w = n >> 4, out = [];
+    for (let k = 0; k < 40 && Q.length && S.length < 96; k++) { const q = Q[0], y = this.odo - this.yas[q]; if (y < boy) { if (Q.length < 2 || this.yas[Q[1]] >= this.yas[q]) break; Q.push(Q.shift()); continue; } Q.shift(); this.yas[q] = -1; S.push([q, 5]); }
+    for (let k = Math.min(cok, S.length); k--;) { const e = S.shift(), q = e[0], a = (q % w) << 4, b = ((q / w) | 0) << 4; if (this.yas[q] >= 0) continue; const f = --e[1] ? 0.6 : 0; for (let j = b; j < b + 16; j++) for (let i = a; i < a + 16; i++) { const m = i + j * n; this.rut[m] *= f; this.trk[m] *= f; } out.push([a, b, a + 16, b + 16]); if (e[1]) S.push(e); }
+    return out;
+  }
+  izBasla() { this.odo = 0; this.yas.fill(-1); this.izQ = []; this.izS = []; }
+  clearRuts() { this.izBasla(); this.rut.fill(0); this.trk.fill(0); this.dirty = [[0, 0, this.rn, this.rn]]; }
   // Zemini tekerin gerçek biçimine göre oyar: hiçbir hücre lastiğin altından yüksekte kalmaz
   carve(cx, cy, cz, fx, fz, R, W, sink, soft, mark) {
     if (this.rc > 0.4) return; // çok büyük arazide iz gözleri tekerden geniş kalır
@@ -54,6 +74,7 @@ class Terrain {
       if (o <= hw) { if (d > -0.006) { if (d > this.rut[k]) this.rut[k] = d; if (mark > this.trk[k]) this.trk[k] = mark; } }
       else if (soft && d > 0.015 && this.rut[k] <= 0) this.rut[k] = Math.min(this.rut[k], -0.28 * d * (1 - (o - hw) / 0.16));
     }
+    for (let j = j0 >> 4, w = n >> 4; j <= j1 >> 4; j++) for (let i = i0 >> 4; i <= i1 >> 4; i++) { const q = i + j * w; if (this.yas[q] < 0) this.izQ.push(q); this.yas[q] = this.odo; }
     this.dirty.push([i0, j0, i1 + 1, j1 + 1]);
   }
   // yol kenarına uzaklık, düğümler arası doğrusal (yalnız t.kenar olan pistlerde)
@@ -91,7 +112,7 @@ class Terrain {
     const s = (i, j) => f[(i < 0 ? 0 : i >= M ? M - 1 : i) + (j < 0 ? 0 : j >= M ? M - 1 : j) * M]; // eğrinin yuvarlatma payını geri ver
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) t.h[i + j * M] = 1.5 * s(i, j) - (s(i - 1, j) + s(i + 1, j) + s(i, j - 1) + s(i, j + 1)) / 8;
     const sf = t.sf = a.sik(4); for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) t.s[i + j * t.n] = sf[2 * i + 1 + (2 * j + 1) * 2 * t.n];
-    t.rut.set(a.rut); t.trk.set(a.trk); t.dirty = [[0, 0, t.rn, t.rn]]; if (a.loop) t.loop = a.loop; return t;
+    t.rut.set(a.rut); t.trk.set(a.trk); t.odo = a.odo; t.yas.set(a.yas); t.izQ = a.izQ.slice(); t.dirty = [[0, 0, t.rn, t.rn]]; if (a.loop) t.loop = a.loop; return t;
   }
   // fırça: mode up/down/flat/smooth/trench/paint. Değişen alanı döndürür
   brush(mode, x, z, r, amt, val) {

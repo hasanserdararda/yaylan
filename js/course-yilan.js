@@ -86,6 +86,7 @@
       if (dS[m] < 5.5) { const s = sS[m], e = ed[m] = dS[m] - lerp(wd, s) + (nz(x / 1.9, z / 1.9) - 0.5) * 0.7;
         if (e < 1.4) { const [q, up] = shape(s, vS[m], x, z); rk[m] = up; h = mix(lerp(PH, s) + q + (nz(x / 2.6, z / 2.6) - 0.5) * 0.12 + (nz(x / 1.1, z / 1.1) - 0.5) * 0.05, h, sm(-0.1, 1.4, e)); } }
       t.h[m] = h; }
+    t.kenarYumusat(44, m => ed[m] > 0.1);
     const gr = (x, z, d = 0.7) => Math.hypot(t.height(x + d, z) - t.height(x - d, z), t.height(x, z + d) - t.height(x, z - d)) / (2 * d), on = (o, ty) => (by.get(o) || []).some(e => e.ty === ty && o >= e.i - 1 && o <= e.i + e.l + 1);
     for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) { const x = (i + 0.5) / 2 - H, z = (j + 0.5) / 2 - H, m = i + j * M, e = Math.min(ed[m], ed[m + 1], ed[m + M], ed[m + M + 1]); let q;
       if (e < 0.15) { const o = Math.round(sS[m]); q = (rk[m] + rk[m + 1] + rk[m + M] + rk[m + M + 1]) / 4 > 0.05 || on(o, 'dik') || on(o, 'basamak') ? 6 : 0; }

@@ -25,7 +25,8 @@ function hazirla(c) {
   M.amber.emissive.set(0xff7a08); M.red.emissive.set(0xff0202); M.lamp.emissive.set(0xfff0cf);
   // sağ ve sol sinyal aynı malzemededir, yana göre ayrılır (+x sol)
   M.amber.onBeforeCompile = sh => { sh.uniforms.uSg = L.u.uSg; sh.vertexShader = 'varying float vSx;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSx=position.x;'); sh.fragmentShader = 'varying float vSx; uniform vec2 uSg;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance*=vSx>0.?uSg.x:uSg.y;'); }; M.amber.customProgramCacheKey = () => 'sinyal'; M.amber.needsUpdate = true;
-  const A = [[0, 0, 0, 0], [0, 0, 0, 0]]; c.body.traverse(m => { if (!m.isMesh || m.material !== M.lamp) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); if (z < v.zf - 0.6 || Math.abs(x) < 0.15 || a.getY(i) > v.body.hood + 0.2) continue; const q = A[x > 0 ? 0 : 1]; q[0] += x; q[1] += a.getY(i); q[2] = Math.max(q[2], z); q[3]++; } });
+  const A = [[0, 0, 0, 0], [0, 0, 0, 0]]; c.body.traverse(m => { if (!m.isMesh || m.material !== M.lamp) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); if (z < v.zf - 0.6 || Math.abs(x) < 0.15 || a.getY(i) > v.body.hood + 0.5) continue; const q = A[x > 0 ? 0 : 1]; q[0] += x; q[1] += a.getY(i); q[2] = Math.max(q[2], z); q[3]++; } });
+  L.far = A.every(q => q[3]) ? A.map(q => [q[0] / q[3], q[1] / q[3], q[2]]) : null;
   for (const q of A) { if (!q[3]) continue; const s = new T.Sprite(new T.SpriteMaterial({ map: pTex(), blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.position.set(q[0] / q[3], q[1] / q[3], q[2] + 0.07); s.visible = false; c.g.add(s); L.p.push(s); L.y = q[1] / q[3]; L.z = q[2]; }
 }
 const K = new T.Vector3();
@@ -36,11 +37,16 @@ function ciz(c) {
 }
 const D0 = { far: 0, sel: false, sol: false, sag: false, korna: false, fren: false };
 
-/* ---------- huzme: yalnız karanlıkta, telefonda bir, bilgisayarda en çok iki araç ---------- */
-const H = Array.from({ length: window.MOB?.on ? 1 : 2 }, () => { const l = new T.SpotLight(0xffefd2, 0, 60, 0.6, 0.75, 1.25); l.visible = false; view.sc.add(l, l.target); return l; });
+/* ---------- huzme: yalnız karanlıkta, araç başına iki far; telefonda bir, bilgisayarda en çok iki araç ---------- */
+const H = Array.from({ length: window.MOB?.on ? 2 : 4 }, () => { const l = new T.SpotLight(0xffefd2, 0, 60, 0.6, 0.6, 1.25); l.visible = false; view.sc.add(l, l.target); return l; });
 function huzme() {
   const gece = (G.O.gece || 0) > 0.15, L = gece ? view.cars.filter(c => { const I = c.v.isik; return I && (I.far || I.sel) && c.v.p[1] > -100; }).sort((a, b) => (b.v === G.car) - (a.v === G.car) || K.set(...a.v.p).distanceTo(view.cam.position) - K.set(...b.v.p).distanceTo(view.cam.position)) : [];
-  H.forEach((l, i) => { const c = L[i]; if (l.visible !== !!c) l.visible = !!c; if (!c) return; const v = c.v, I = v.isik, u = I.sel || I.far === 2, y = c.isk?.y ?? 0.4, z = (c.isk?.z ?? v.zf) + 0.05; l.position.set(...v.pt([0, y, z])); l.target.position.set(...v.pt([0, y - (u ? 0.35 : 1.1), z + 12])); const bar = v.body.mod?.bar; l.intensity = (u ? 60 : 30) * (bar ? 1.7 : 1); l.distance = (u ? 130 : 48) * (bar ? 1.35 : 1); l.angle = (u ? 0.42 : 0.58) * (bar ? 1.2 : 1); });
+  H.forEach((l, i) => {
+    const c = L[i >> 1], s = i & 1 ? -1 : 1; if (l.visible !== !!c) l.visible = !!c; if (!c) return; const v = c.v, I = v.isik, u = I.sel || I.far === 2, bar = v.body.mod?.bar, [x, y, z] = c.isk?.far?.[i & 1] || [s * v.body.w * 0.36, 0.4, v.zf];
+    // huzmeler hafifçe dışa açılır: yakında iki ayrı ışık, ileride birleşir
+    l.position.set(...v.pt([x, y, z + 0.06])); l.target.position.set(...v.pt([x + s * (u ? 0.15 : 0.45), y - (u ? 0.35 : 1.15), z + 12]));
+    l.intensity = (u ? 62 : 30) * (bar ? 1.7 : 1); l.distance = (u ? 130 : 48) * (bar ? 1.35 : 1); l.angle = (u ? 0.36 : 0.44) * (bar ? 1.2 : 1);
+  });
 }
 
 /* ---------- her kare ---------- */

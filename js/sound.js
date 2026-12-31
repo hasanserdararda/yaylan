@@ -118,17 +118,21 @@ function hit(a) { if (!ac || !O.ses) return; const s = S(), k = clamp(a, 0, 1), 
 function tik(a) { if (!ac || !O.ses) return; const s = S(), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = pops[a ? 5 : 4]; n.playbackRate.value = a ? 3.2 : 2.5; f.type = 'bandpass'; f.frequency.value = a ? 2600 : 1900; f.Q.value = 2; g.gain.value = s.tick / 100 * 0.5; n.connect(f); f.connect(g); g.connect(out); n.start(); }
 
 /* ---------- egzoz alevi ---------- */
-const FL = []; let fi = 0;
+const FL = []; let fi = 0, isik = null, isikK = 0, gordu = false; // isik: alevin gece çevreye vurduğu ışık
 function flame(v, a) {
   if (!view.cars.some(c => c.v === v)) return; if (!FL.length) { const g = new THREE.ConeGeometry(0.5, 1, 9, 1, true); g.translate(0, 0.5, 0); g.rotateX(-Math.PI / 2); for (let i = 0; i < 6; i++) { const G_ = new THREE.Group(), m = [[0xff7a1a, 0.6, 1], [0xffe9a8, 0.9, 0.55]].map(([c, o, k]) => { const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); q.scale.set(k, k, k); G_.add(q); return q; }); G_.visible = false; view.sc.add(G_); FL.push({ G: G_, m, l: 0 }); } }
-  const E = view.cars.find(c => c.v === v).body.userData.exh || [[0.4, v.body.belly + 0.05, v.zr - 0.02]]; for (const e of E) { const f = FL[fi++ % FL.length]; Object.assign(f, { l: 0.09, v, e, a: a * (0.8 + Math.random() * 0.4), r: Math.random() * 6 }); }
+  isikKur(); const E = view.cars.find(c => c.v === v).body.userData.exh || [[0.4, v.body.belly + 0.05, v.zr - 0.02]]; for (const e of E) { const f = FL[fi++ % FL.length]; Object.assign(f, { l: 0.09, v, e, a: a * (0.8 + Math.random() * 0.4), r: Math.random() * 6 }); }
+  const y = e => e.length > 3 ? e.slice(3) : [0, 0, -1], o = [0, 1, 2].map(i => E.reduce((t, e) => t + e[i] + y(e)[i] * 0.28, 0) / E.length); gordu = true; if (a >= isikK) { isikK = a * (0.85 + Math.random() * 0.3); isik.v = v; isik.o = [o[0], o[1] + 0.06, o[2]]; }
 }
+function isikKur() { if (!isik) { isik = new THREE.PointLight(0xff8a3c, 0, 11, 1.7); isik.visible = false; view.sc.add(isik); } }
+// Işık gece boyunca sahnede kalır, yalnız parlaklığı değişir: sayısı değişseydi her patlamada gölgelendiriciler yeniden derlenirdi
+function alevIsik(dt) { const gece = O.gece || 0, s = G.car.ses && spor(G.car), ac_ = gece > 0.15 && (gordu || !!(s && s.flame && s.pop > 0)); if (ac_) isikKur(); if (!isik) return; if (isik.visible !== ac_) isik.visible = ac_; isikK = isikK < 0.02 ? 0 : isikK * Math.exp(-dt / 0.07); isik.intensity = ac_ ? isikK * 9 * Math.min(1, gece * 1.6) : 0; if (isikK && isik.v) isik.position.set(...isik.v.pt(isik.o)); }
 function flames(dt) { for (const f of FL) { f.l -= dt; const on = f.l > 0; f.G.visible = on; if (!on) continue; const k = f.l / 0.09, p = f.v.pt(f.e.slice(0, 3)), q = new THREE.Quaternion(...f.v.q); if (f.e.length > 3) q.multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(...f.e.slice(3)).normalize())); f.G.position.set(...p); f.G.quaternion.copy(q); const w = f.a * 0.16 * (0.6 + k * 0.5), l = f.a * (0.25 + 0.5 * k); f.G.scale.set(w, w, l); } }
 
 /* ---------- her kare ---------- */
 let dv = 0, dc = null, gv = 0;
 function step(dt, paused) {
-  flames(paused ? 0 : dt); if (!ac) return; const t = ac.currentTime, on = O.ses && !paused && vis; out.gain.setTargetAtTime(on ? (O.sesV / 100) ** 1.5 * 1.5 * (window.KONUS?.kis() ?? 1) : 0, t, 0.06); if (!on) return;
+  flames(paused ? 0 : dt); alevIsik(paused ? 0 : dt); if (!ac) return; const t = ac.currentTime, on = O.ses && !paused && vis; out.gain.setTargetAtTime(on ? (O.sesV / 100) ** 1.5 * 1.5 * (window.KONUS?.kis() ?? 1) : 0, t, 0.06); if (!on) return;
   const L = [...sim.cars, ...(sim.ghosts || [])]; for (const [v, o] of voices) if (!L.includes(v)) { o.stop(); voices.delete(v); } for (const v of L) { let o = voices.get(v); if (!o) { voices.set(v, o = new Voice(v)); } o.step(dt, v === G.car); }
   const c = G.car, s = c.ses, sp = Math.hypot(...c.v); let sk = 0, hard = 0, on_ = 0; for (const w of c.wh) if (w.on) { on_ += 0.25; sk += Math.max(0, w.sv - 0.9) / 4; hard += [0.3, 0.15, 0.1, 0.15, 0.1, 0.25, 0.7, 1][w.surf] / 4; }
   const T = s.tyre / 100, set = (p, x) => p.setTargetAtTime(x, t, 0.06); set(amb.roll.g.gain, T * on_ * Math.min(0.5, sp * 0.02 + sk * 0.05)); set(amb.roll.F.frequency, 160 + sp * 22 + hard * 260); set(amb.skid.g.gain, T * Math.min(0.32, sk * 0.09) * (0.3 + hard)); set(amb.skid.F.frequency, 480 + hard * 560 + Math.min(sk, 6) * 30); set(amb.wind.g.gain, s.wind / 100 * Math.min(0.4, (sp / 42) ** 2)); set(amb.wind.F.frequency, 350 + sp * 18);

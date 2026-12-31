@@ -21,7 +21,7 @@ const AKSAM = (() => {
 
     /* ---- teker başına: disk ya da kampana, kaliper, porya ---- */
     d.t = v.wh.map((w, i) => {
-      const s = w.side, a = aks[w.front ? 0 : 1], o = yeni(), k = yeni(), xd = -s * W * 0.1, kr = w.front ? 1 : -1, r = {};
+      const s = w.side, a = aks[w.front ? 0 : 1], o = yeni(), k = yeni(), xd = -s * W * (B.rim?.disc || B.rim?.kapak ? 0.1 : 0.3), kr = w.front ? 1 : -1, r = {};
       if (kampana(i)) { o.dis([[0, -0.05], [rb * 0.86, -0.05], [rb * 0.92, -0.035], [rb * 0.92, 0.03], [rb * 0.84, 0.045], [rb * 0.4, 0.05], [0, 0.05]].map(([q, x]) => [q, s * x + xd]).sort((p, q) => p[1] - q[1]), C.demir); for (let j = -1; j < 2; j++) o.ek(new T.TorusGeometry(rb * 0.92, 0.004, 6, 36).rotateY(PI / 2).translate(xd + j * 0.02, 0, 0), C.dok); }
       else { // havalandırmalı disk: iki yüz, arada kanatlar, ortada çan
         const t = 0.013, ic = rb * 0.56; for (const y of [-1, 1]) { const x = xd + y * t; o.dis([[ic, x - 0.0035], [rb, x - 0.0035], [rb, x + 0.0035], [ic, x + 0.0035], [ic, x - 0.0035]], C.acik, 40); }
@@ -33,7 +33,7 @@ const AKSAM = (() => {
       // dönmeyen parçalar: porya taşıyıcı, kaliper ya da arka tabla, direksiyon kolu
       const xk = xd - s * 0.075; k.disk(ri * 0.3, 0.1, xk, 0, 0, C.demir, 20, ri * 0.24); k.boru([xk, -0.1, 0], [xk, 0.12, 0], 0.026, C.demir); k.kure(0.03, xk, -0.1, 0, C.koyu); k.kure(0.028, xk, 0.12, 0, C.koyu);
       if (kampana(i)) k.disk(rb * 0.9, 0.008, xd - s * 0.054, 0, 0, C.koyu, 32);
-      else { const R = rb * 0.8, renk = st === 'truck' || st === 'crawler' ? 0xb8281f : st === 'buggy' ? 0xd9a62a : C.dok, h = rb * 0.5; // kaliper diski dıştan sarar
+      else { const R = rb * 0.8, renk = B.kal ?? (st === 'truck' || st === 'crawler' ? 0xb8281f : st === 'buggy' ? 0xd9a62a : C.dok), h = rb * 0.5; // kaliper diski dıştan sarar
         for (const y of [-1, 1]) k.kutu(0.022, h, rb * 0.3, xd + y * 0.032, 0, -kr * R, renk); k.kutu(0.084, h * 0.8, 0.02, xd, 0, -kr * (R + rb * 0.17), renk); for (const y of [-1, 1]) k.boru([xd - s * 0.04, y * h * 0.25, -kr * R], [xd - s * 0.062, y * h * 0.25, -kr * R], rb * 0.1, C.koyu); k.boru([xk, 0, 0], [xk, 0, -kr * R], 0.014, C.demir); k.yol([[xd - s * 0.06, h * 0.4, -kr * R], [xk - s * 0.05, h * 0.7, -kr * R * 0.8], [xk - s * 0.1, 0.16, -kr * 0.05]], 0.0055, C.lastik, 6);
       }
       r.kol = [xk - s * 0.02, -0.03, -0.14]; if (w.front) { k.boru([xk, -0.03, 0], r.kol, 0.015, C.demir); k.kure(0.02, ...r.kol, C.koyu); }

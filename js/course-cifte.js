@@ -105,6 +105,7 @@
         if (e < 1.5) { const [q, up] = shape(s, vS[m], x, z); rk[m] = up; let y = lerp(PH, s) + q + (nz(x / 2.6, z / 2.6) - 0.5) * 0.16 + (nz(x / 1.1, z / 1.1) - 0.5) * 0.09; h = mix(y, h, sm(-0.15, 1.5, e)); }
         if (kv && e > -0.4) h += (0.45 + 0.75 * nz(x / 5, z / 5)) * sm(-0.4, 1, e) * sm(4.2, 1.6, e); } // vadide yol, iki yanı kabarık bir oyuk patikadır
       t.h[m] = h; }
+    t.kenarYumusat(44, m => ed[m] > 0.1 && Math.hypot((m % M) / 2 - H - P[mid][0], (m / M | 0) / 2 - H - P[mid][1]) > 15);
     const gr = (x, z, d = 0.7) => Math.hypot(t.height(x + d, z) - t.height(x - d, z), t.height(x, z + d) - t.height(x, z - d)) / (2 * d), on = (o, ty) => (by.get(o) || []).some(e => e.ty === ty && o >= e.i && o <= e.i + e.l);
     for (let j = 0; j < t.n; j++) for (let i = 0; i < t.n; i++) { const x = (i + 0.5) / 2 - H, z = (j + 0.5) / 2 - H, m = i + j * M, e = Math.min(ed[m], ed[m + 1], ed[m + M], ed[m + M + 1]), s = nz(x / 13 + 40, z / 13); let q;
       if (e < 0.15) { const o = Math.round(sS[m]), v = vS[m]; q = (rk[m] + rk[m + 1] + rk[m + M] + rk[m + M + 1]) / 4 > 0.07 ? 6 : on(o, 'kar') ? (Math.abs(v - line[o]) < 1.25 + s * 0.4 ? 6 : 4) : on(o, 'duvar') ? (v > line[o] + 0.2 && P[o][3] > 2 ? 2 : 6) : on(o, 'basamak') || s > 0.74 ? 6 : 0; }

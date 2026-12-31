@@ -32,6 +32,7 @@
         const x = i - H, z = j - H, k = i + j * N, e = t.kenar[k], D = dem(x, z), dag = D + (nz(x / 26, z / 26) - 0.5) * 3 * o.det + (nz(x / 7 + 3, z / 7) - 0.5) * 0.9 * o.det + (o.sirt ? o.sirt * Math.max(0, 1 - 4.5 * Math.abs(nz(x / 58 + 20, z / 58) - 0.5)) ** 1.3 * sm(5, 30, e) : 0); if (!A[k]) { t.h[k] = dag; continue; }
         const y = T[k] / A[k], uz = Math.max(6, Math.min(30, 4 + 1.5 * Math.abs(y - D))), yolu = e < 1 && t.ic[k] !== 7 ? ((nz(x / 5, z / 5) - 0.5) + (nz(x / 1.9 + 7, z / 1.9) - 0.5) * 0.35) * o.pur * sm(1, -0.6, e) : 0; t.h[k] = mix(y + yolu, dag, sm(1.1, 1.1 + uz, e));
       }
+      t.kenarYumusat(20, k => t.kenar[k] > 0.4);
       // asfalt, şeridin bittiği yerde biter; uçta yuvarlak leke kalmaz
       if (o.asf) for (const [a, b] of [[P[0], P[3]], [P[P.length - 1], P[P.length - 4]]]) { const u = b[0] - a[0], v = b[1] - a[1], q = Math.hypot(u, v); for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const x = Math.round(a[0]) + i, z = Math.round(a[1]) + j, k = x + H + (z + H) * N; if (Math.abs(x) <= H && Math.abs(z) <= H && ((x - a[0]) * u + (z - a[1]) * v) / q < 0.6) t.ic[k] = 0; } }
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i + 0.5 - H, z = j + 0.5 - H, k = i + j * N, e = d(x, z), eg = Math.hypot(t.h[k + 1] - t.h[k], t.h[k + N] - t.h[k]); t.s[i + j * n] = e < 0 ? t.ic[k] : e < 1.4 ? 0 : o.zemin(nz(x / 21, z / 21), nz(x / 6 + 9, z / 6), eg); }
