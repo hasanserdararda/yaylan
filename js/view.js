@@ -67,8 +67,8 @@ class View {
     // engeller: üç yönden doku + ince kabartma
     this.mat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }), 'obj', { nTex: { value: this.nTex } }, sh => {
       sh.vertexShader = 'varying vec3 vW; varying vec3 vWN;\n' + sh.vertexShader; rep(sh, 'vertexShader', 'begin_vertex', '#include <begin_vertex>\n vW=(modelMatrix*vec4(position,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
-      sh.fragmentShader = 'varying vec3 vW; varying vec3 vWN; uniform sampler2D nTex;\n' + sh.fragmentShader; rep(sh, 'fragmentShader', 'color_fragment', '#include <color_fragment>\n vec3 bw=pow(abs(normalize(vWN)),vec3(4.)); bw/=bw.x+bw.y+bw.z; vec4 nz=texture2D(nTex,vW.zy*.55)*bw.x+texture2D(nTex,vW.xz*.55)*bw.y+texture2D(nTex,vW.xy*.55)*bw.z; diffuseColor.rgb*=.62+.76*nz.b;');
-      rep(sh, 'fragmentShader', 'normal_fragment_maps', '#include <normal_fragment_maps>\n { vec2 g=(nz.rg-.5)*1.1; normal=normalize(normal+mat3(viewMatrix)*(vec3(0.,g.y,g.x)*bw.x+vec3(g.x,0.,g.y)*bw.y+vec3(g.x,g.y,0.)*bw.z)); }');
+      sh.fragmentShader = 'varying vec3 vW; varying vec3 vWN; uniform sampler2D nTex;\n' + sh.fragmentShader; rep(sh, 'fragmentShader', 'color_fragment', '#include <color_fragment>\n vec3 bw=pow(abs(normalize(vWN)),vec3(4.)); bw/=bw.x+bw.y+bw.z; vec4 nz=texture2D(nTex,vW.zy*.55)*bw.x+texture2D(nTex,vW.xz*.55)*bw.y+texture2D(nTex,vW.xy*.55)*bw.z; float duz=smoothstep(.7,.76,min(vColor.r,min(vColor.g,vColor.b))); diffuseColor.rgb*=mix(.62+.76*nz.b,.96+.08*nz.b,duz);');
+      rep(sh, 'fragmentShader', 'normal_fragment_maps', '#include <normal_fragment_maps>\n { vec2 g=(nz.rg-.5)*1.1*(1.-.9*duz); normal=normalize(normal+mat3(viewMatrix)*(vec3(0.,g.y,g.x)*bw.x+vec3(g.x,0.,g.y)*bw.y+vec3(g.x,g.y,0.)*bw.z)); }');
     });
     this.terr = null; this.stat = null; this.dynM = []; this.gates = []; this.cars = []; this.arrows = []; this.showF = false; this.xray = false;
     for (let i = 0; i < 8; i++) { const a = new T.ArrowHelper(new T.Vector3(0, 1, 0), new T.Vector3(), 1, i % 2 ? 0xffe14a : 0xff4a3c, 0.16, 0.1); a.visible = false; a.line.material.depthTest = a.cone.material.depthTest = false; a.renderOrder = 9; this.sc.add(a); this.arrows.push(a); }
@@ -124,7 +124,7 @@ class View {
   // zemin: seyrek uzak ağ + aracın çevresinde 10 cm'lik sık ağ. Yükseklik, renk ve izler ekran kartında okunur
   buildTerrain() {
     const t = this.world.terrain, n = t.n, T = THREE, first = !this.U; for (const k of ['hT', 'cT', 'rT']) this[k]?.dispose();
-    this.hT = new T.DataTexture(t.h, n + 1, n + 1, T.RedFormat, T.FloatType); this.hT.needsUpdate = true; const e = t.cell < 1 ? 2 : 4; this.cD = new Uint8Array(n * n * e * e * 4); this.cT = new T.DataTexture(this.cD, n * e, n * e); this.cT.colorSpace = T.SRGBColorSpace; this.cT.magFilter = this.cT.minFilter = T.LinearFilter;
+    this.hT = new T.DataTexture(t.h, n + 1, n + 1, T.RedFormat, T.FloatType); this.hT.needsUpdate = true; const e = t.cell < 1 || t.cell > 1.5 ? 2 : 4; this.cD = new Uint8Array(n * n * e * e * 4); this.cT = new T.DataTexture(this.cD, n * e, n * e); this.cT.colorSpace = T.SRGBColorSpace; this.cT.magFilter = this.cT.minFilter = T.LinearFilter;
     this.rD = new Uint8Array(t.rn * t.rn * 2); for (let i = 0; i < this.rD.length; i += 2) this.rD[i] = 43; this.rT = new T.DataTexture(this.rD, t.rn, t.rn, T.RGFormat); this.rT.magFilter = this.rT.minFilter = T.LinearFilter; this.rT.unpackAlignment = 1; this.rT.needsUpdate = true; t.dirty = [];
     const U = this.U || (this.U = { hTex: {}, cTex: {}, rTex: {}, nTex: { value: this.nTex }, uT: { value: new T.Vector3() }, uC: { value: new T.Vector2() }, uD: { value: new T.Vector3() }, edgeRough: {}, uDr: {}, uW: { value: this.wet || 0 } }); U.uDr.value = t.road ? 1 : 0; U.hTex.value = this.hT; U.cTex.value = this.cT; U.rTex.value = this.rT; U.uT.value.set(n, t.cell, t.half);
     if (first) {
@@ -157,13 +157,13 @@ class View {
       this.terr = new T.Mesh(karoAg(2, 224, 16), [mk(false)]); this.patch = new T.Mesh(karoAg(16, 160, 8), [mk(true)]); this.mid = new T.Mesh(karoAg(64, 128, 16), [mk(false, false, true)]); for (const m of [this.terr, this.patch, this.mid]) { m.receiveShadow = true; m.frustumCulled = false; this.sc.add(m); }
       this.edgeMat = mk(false, true); this.plants();
     }
-    const big = t.half > 100, seg = big ? Math.min(n, 400) : 224; this.mid.visible = t.cell < 1; U.uD.value.z = t.cell < 1 ? 31.6 : 0; // ince arazide aracın çevresine yarım metrelik orta halka if (this.terr.geometry.parameters.widthSegments !== seg) { this.terr.geometry.dispose(); this.terr.geometry = new T.PlaneGeometry(2, 2, seg, seg).rotateX(-Math.PI / 2); }
-    this.sc.fog.near = big ? 170 : 75; this.sc.fog.far = big ? 680 : 260; if (big && this.vista?.half !== t.half) { if (this.vista) { this.sc.remove(this.vista); this.vista.children[0].geometry.dispose(); this.vista.children[0].material.dispose(); } this.makeVista(t.half); } if (this.vista) this.vista.visible = big; this.dU.uB.value = 1;
-    this.updTerrain();
+    const big = t.half > 100, seg = big ? Math.min(n, 400) : 224; this.mid.visible = t.cell !== 1; U.uD.value.z = t.cell !== 1 ? 31.6 : 0; // ince arazide aracın çevresine yarım metrelik orta halka if (this.terr.geometry.parameters.widthSegments !== seg) { this.terr.geometry.dispose(); this.terr.geometry = new T.PlaneGeometry(2, 2, seg, seg).rotateX(-Math.PI / 2); }
+    this.sc.fog.near = big ? 170 : 75; this.sc.fog.far = big ? 680 : 260; if (big && (this.vista?.half !== t.half || this.vista.uzak !== t.uzak)) { if (this.vista) { this.sc.remove(this.vista); this.vista.children[0].geometry.dispose(); this.vista.children[0].material.dispose(); } this.makeVista(t.half, t.uzak); } if (this.vista) this.vista.visible = big; this.dU.uB.value = 1;
+    this.updTerrain(); this.buildBant();
   }
-  makeVista(half) { // büyük haritada dalgalı ova, orman lekeleri ve uzak sıradağlar
-    const T = THREE, g = this.vista = Object.assign(new T.Group(), { half }), nz = noise2(12), P = [], C = [], I = [], m = 256, k = 26, a = new T.Color(0x7f9a4e), f = new T.Color(0x4d6638), b = new T.Color(0x7d7a74), w = new T.Color(0xe6ebee), c = new T.Color();
-    for (let j = 0; j <= k; j++) for (let i = 0; i <= m; i++) { const t = i / m * 2 * Math.PI, x = Math.sin(t), z = Math.cos(t), sq = (half - 1.5) / Math.max(Math.abs(x), Math.abs(z)), u = j / k, rr = sq + (600 - sq) * u ** 1.25, X = x * rr, Z = z * rr, rd = 1 - Math.abs(nz(X / 135 + 9, Z / 135) - 0.5) * 2.6, q = nz(X / 26 + 30, Z / 26), far = smooth(half + 110, half + 300, rr) * smooth(610, 520, rr), h = ova(X, Z) - (j ? 0.1 : 0.35) + far * (8 + 150 * Math.max(0, rd) ** 1.7 * (0.35 + nz(X / 170, Z / 170)) + 13 * q); P.push(X, h, Z); c.copy(a).lerp(f, smooth(0.5, 0.62, nz(X / 38, Z / 38)) * smooth(0, 0.08, u) * 0.8).lerp(b, smooth(22, 60, h + q * 26)).lerp(w, smooth(82, 118, h + q * 34)); const s = 0.8 + 0.4 * nz(X / 11, Z / 11); C.push(c.r * s, c.g * s, c.b * s); if (i < m && j < k) { const s = j * (m + 1) + i; I.push(s, s + m + 1, s + 1, s + 1, s + m + 1, s + m + 2); } }
+  makeVista(half, uzak) { // büyük haritada dalgalı ova, orman lekeleri ve uzak sıradağlar
+    const T = THREE, g = this.vista = Object.assign(new T.Group(), { half, uzak }), nz = noise2(12), DIS = Math.max(600, half * 1.42 + 420), P = [], C = [], I = [], m = 256, k = 26, a = new T.Color(0x7f9a4e), f = new T.Color(0x4d6638), b = new T.Color(0x7d7a74), w = new T.Color(0xe6ebee), c = new T.Color();
+    for (let j = 0; j <= k; j++) for (let i = 0; i <= m; i++) { const t = i / m * 2 * Math.PI, x = Math.sin(t), z = Math.cos(t), sq = (half - 1.5) / Math.max(Math.abs(x), Math.abs(z)), u = j / k, rr = sq + (DIS - sq) * u ** 1.25, X = x * rr, Z = z * rr, rd = 1 - Math.abs(nz(X / 135 + 9, Z / 135) - 0.5) * 2.6, q = nz(X / 26 + 30, Z / 26), far = smooth(half + 110, half + 300, rr) * smooth(DIS + 10, DIS - 80, rr), h = (uzak || ova)(X, Z) - (j ? 0.1 : 0.35) + far * (uzak ? 0.16 : 1) * (8 + 150 * Math.max(0, rd) ** 1.7 * (0.35 + nz(X / 170, Z / 170)) + 13 * q); P.push(X, h, Z); c.copy(a).lerp(f, smooth(0.5, 0.62, nz(X / 38, Z / 38)) * smooth(0, 0.08, u) * 0.8).lerp(b, uzak ? 0 : smooth(22, 60, h + q * 26)).lerp(w, uzak ? 0 : smooth(82, 118, h + q * 34)); const s = 0.8 + 0.4 * nz(X / 11, Z / 11); C.push(c.r * s, c.g * s, c.b * s); if (i < m && j < k) { const s = j * (m + 1) + i; I.push(s, s + m + 1, s + 1, s + 1, s + m + 1, s + m + 2); } }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('color', new T.Float32BufferAttribute(C, 3)); G.setIndex(I); G.computeVertexNormals(); const M = new T.Mesh(G, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })); M.frustumCulled = false; g.add(M); this.sc.add(g);
   }
   plants() { // ot ve çakıl: konumlar aracın çevresinde döner durur, hepsi iki çizim
@@ -183,7 +183,7 @@ class View {
   updTerrain(x0 = 0, z0 = 0, x1 = Infinity, z1 = Infinity) {
     const t = this.world.terrain, n = t.n, d = this.cD, rough = [0.93, 1, 0.88, 0.42, 0.8, 0.12, 0.85, 0.82], nz = noise2(64);
     // Renk alanı hücreden sıktır. Her noktada çevredeki 3x3 hücre ikinci dereceden ağırlıkla toplanır; sınırlar kare değil kıvrımlı olur.
-    const e = t.cell < 1 ? 2 : 4, W = new Float32Array(8), one = this.one = this.one?.length === n * n ? this.one : new Uint8Array(n * n);
+    const e = t.cell < 1 || t.cell > 1.5 ? 2 : 4, W = new Float32Array(8), one = this.one = this.one?.length === n * n ? this.one : new Uint8Array(n * n);
     for (let j = Math.max(1, z0 - 1); j < Math.min(n - 1, z1 + 2); j++) for (let i = Math.max(1, x0 - 1); i < Math.min(n - 1, x1 + 2); i++) { const k = i + j * n, q = t.s[k]; one[k] = +(t.s[k - 1] === q && t.s[k + 1] === q && t.s[k - n] === q && t.s[k + n] === q && t.s[k - n - 1] === q && t.s[k - n + 1] === q && t.s[k + n - 1] === q && t.s[k + n + 1] === q); }
     // çukur dipleri koyu, taş ve tümsek tepeleri açık: tekerin nereye basacağı uzaktan okunur
     const N = n + 1, hg = t.h, o = t.cell < 1 ? 2 : 1, cv = this.cv = this.cv?.length === N * N ? this.cv : new Float32Array(N * N); for (let j = Math.max(o, z0 - 3); j < Math.min(N - o, z1 + 4); j++) for (let i = Math.max(o, x0 - 3); i < Math.min(N - o, x1 + 4); i++) { const k = i + j * N; cv[k] = clamp(hg[k] - (hg[k - o] + hg[k + o] + hg[k - o * N] + hg[k + o * N]) / 4, -0.34, 0.16); }
@@ -200,12 +200,29 @@ class View {
         f = q === s ? 0 : smooth(-.2, .2, W[q] - W[s] + (s < q ? jitter : -jitter));
         if (r) { const a = clamp(Math.floor(x), 0, n - 2), b = clamp(Math.floor(z), 0, n - 2), k = a + n * b, u = clamp(x - a, 0, 1), v = clamp(z - b, 0, 1); if ([k, k + 1, k + n, k + n + 1].every(h => t.s[h] === (r[h] < 6 ? 7 : r[h] < 7.6 ? 0 : 1))) { const m = (r[k] + (r[k + 1] - r[k]) * u) * (1 - v) + (r[k + n] + (r[k + n + 1] - r[k + n]) * u) * v; s = tar ? 7 : 0; q = tar ? 0 : 1; f = tar ? smooth(5.94, 6.06, m) : smooth(7.44, 7.76, m + jitter * .6); } }
       }
+      if (t.kenar) { const a = clamp((i + 0.5) / e, 0, n - 0.001), b = clamp((j + 0.5) / e, 0, n - 0.001), N1 = n + 1, k = (a | 0) + (b | 0) * N1, u = a % 1, v = b % 1, K = t.kenar, D = (K[k] + (K[k + 1] - K[k]) * u) * (1 - v) + (K[k + N1] + (K[k + N1 + 1] - K[k + N1]) * u) * v, w = t.cell / e, ic = t.ic[k]; if (Math.abs(D) < 2 * t.cell && ic === 7) { const dis = q === 7 ? s : q, d2 = dis === 7 ? 1 : dis, y = smooth(-w, w, D); if (y < 0.5) { s = 7; q = d2; f = y; } else { s = d2; q = 7; f = 1 - y; } } }
       const h = SURF[s].col, g = SURF[q].col, px = (i + 0.5) / e, pz = (j + 0.5) / e, pi = Math.floor(px), pj = Math.floor(pz), pu = px - pi, pk = pi + pj * N, ca = (cv[pk] + (cv[pk + 1] - cv[pk]) * pu) * (1 - pz + pj) + (cv[pk + N] + (cv[pk + N + 1] - cv[pk + N]) * pu) * (pz - pj), sh = s === 7 ? 1 : 1 + ca * 1.25; for (let c = 0; c < 3; c++) { const shift = 16 - 8 * c; d[l + c] = Math.min(255, ((h >> shift & 255) * (1 - f) + (g >> shift & 255) * f) * sh + .5); } d[l + 3] = (rough[s] * (1 - f) + rough[q] * f) * 255;
     }
-    this.hT.needsUpdate = this.cT.needsUpdate = true;
+    this.hT.needsUpdate = this.cT.needsUpdate = true; if (this.bant && x1 < Infinity) this.bantY();
     if (t.half <= 100 && (x0 <= 1 || z0 <= 1 || x1 >= n - 2 || z1 >= n - 2)) this.skirt(t, rough);
     if (this.apron) this.apron.visible = t.half <= 100;
   }
+  // yarış pisti kaplaması: arazinin hemen üstünde, kenar çizgileri keskin asfalt şerit
+  buildBant() {
+    if (this.bant) { this.sc.remove(this.bant); for (const m of this.bant.children) m.geometry.dispose(); this.bant = null; } const B = this.world.bant; if (!B || !this.world.terrain.kenar && !B) return; const T = THREE, g = this.bant = new T.Group();
+    if (!this.asf) { const c = document.createElement('canvas'), W = c.width = 512, H = c.height = 512, x = c.getContext('2d'), R = rng(5), D = x.createImageData(W, H); for (let i = 0; i < W * H; i++) { const u = i % W / W, r = Math.abs(u - 0.5), v = 88 + (R() - 0.5) * 26 - 9 * Math.exp(-(((r - 0.13) / 0.07) ** 2)); D.data.set([v, v * 1.015, v * 1.05, 255], i * 4); } x.putImageData(D, 0, 0); for (const [a, b] of [[0.026, 0.014], [0.96, 0.014]]) { x.fillStyle = '#e9ebec'; x.fillRect(a * W, 0, b * W, H); } const t = this.asf = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping; t.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy()); this.asfM = new T.MeshStandardMaterial({ map: t, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); this.cizM = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); }
+    const ekle = (P, I, m, y, U, C) => { const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new T.BufferAttribute(new Float32Array(P.length), 3)); if (U) G.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); if (C) G.setAttribute('color', new T.Float32BufferAttribute(C, 3)); G.setIndex(I); const M = new T.Mesh(G, m); M.userData.y = y; M.receiveShadow = true; g.add(M); };
+    for (const b of B) {
+      const n = b.P.length, K = 100, at = i => b.P[b.kapali ? (i + n) % n : clamp(i, 0, n - 1)], yan = i => { const a = at(i - 1), c = at(i + 1), l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [(c[1] - a[1]) / l, -(c[0] - a[0]) / l]; }, son = b.kapali ? n : n - 1;
+      for (let k = 0; k < son; k += K) { const P = [], U = [], I = [], m = Math.min(K, son - k); for (let i = 0; i <= m; i++) { const p = at(k + i), q = yan(k + i); for (let a = 0; a < 7; a++) { const u = a / 6; P.push(p[0] + q[0] * b.w * (1 - 2 * u), 0, p[1] + q[1] * b.w * (1 - 2 * u)); U.push(u, (k + i) / 3); if (i < m && a < 6) { const s = i * 7 + a; I.push(s, s + 1, s + 7, s + 1, s + 8, s + 7); } } } ekle(P, I, this.asfM, b.y, U); }
+      if (b.finis != null) { // damalı çizgi ve başlangıç kutuları
+        const P = [], C = [], I = [], p = at(b.finis), q = yan(b.finis), f = [-q[1], q[0]], dort = (a0, a1, s0, s1, v) => { const o = P.length / 3; for (const [a, s] of [[a0, s0], [a1, s0], [a1, s1], [a0, s1]]) { P.push(p[0] + q[0] * a + f[0] * s, 0, p[1] + q[1] * a + f[1] * s); C.push(v, v, v); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+        for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) dort(-6.5 + i / 2, -6 + i / 2, j / 2, j / 2 + 0.5, (i + j) % 2 ? 0.82 : 0.02);
+        for (let i = 0; i < 20; i++) { const s = -8 - i * 8, a = i % 2 ? -3 : 3; dort(a - 1.3, a + 1.3, s, s + 0.15, 0.8); dort(a - 1.3, a - 1.15, s - 0.8, s, 0.8); dort(a + 1.15, a + 1.3, s - 0.8, s, 0.8); } ekle(P, I, this.cizM, b.y + 0.012, null, C); }
+    }
+    this.sc.add(g); this.bantY();
+  }
+  bantY() { const t = this.world.terrain, o = [0, 0, 0]; for (const m of this.bant.children) { const p = m.geometry.attributes.position, q = m.geometry.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, t.height(x, z) + m.userData.y); t.normal(x, z, o); q.setXYZ(i, ...o); } p.needsUpdate = q.needsUpdate = true; m.geometry.computeBoundingSphere(); } }
   skirt(t, rough) {
     const T = THREE, m = 224, P = [], C = [], I = [], nz = noise2(46), c = new T.Color(), count = new Uint32Array(8);
     for (const s of t.s) count[s]++;
@@ -381,7 +398,7 @@ class View {
   setGece(g) {
     const e = 1 - g; GUN.value = 0.16 + 0.84 * e; this.dU.uN.value = g; this.sun.intensity = 3.3 * (0.1 + 0.9 * e * e); this.sun.color.set(0xffecc8).lerp(new THREE.Color(g < 0.6 ? 0xff9a5c : 0x8fb0e0), g < 0.6 ? g : 1); this.sc.environmentIntensity = 0.75 * (0.14 + 0.86 * e * e); this.sc.fog.color.set(0xb9cfd6).multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.022, 0.034, 0.062), g));
   }
-  setWet(w) { this.wet = w; if (this.U) this.U.uW.value = w; }
+  setWet(w) { this.wet = w; if (this.U) this.U.uW.value = w; if (this.asfM) { this.asfM.roughness = 0.86 - 0.6 * w; this.asfM.color.setScalar(1 - 0.4 * w); } }
   disposeCar(c) { this.sc.remove(c.g); c.g.traverse(o => { o.geometry?.dispose(); o.customDepthMaterial?.dispose(); if (o.material && ![this.rimM, this.icM, this.ibM].includes(o.material)) o.material.dispose(); }); c.w.forEach(w => w.tx.dispose()); }
   removeCar(v) { const i = this.cars.findIndex(c => c.v === v); if (i >= 0) { this.disposeCar(this.cars[i]); this.cars.splice(i, 1); } }
 

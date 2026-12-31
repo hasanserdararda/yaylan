@@ -45,6 +45,7 @@ class Terrain {
   clearRuts() { this.rut.fill(0); this.trk.fill(0); this.dirty = [[0, 0, this.rn, this.rn]]; }
   // Zemini tekerin gerçek biçimine göre oyar: hiçbir hücre lastiğin altından yüksekte kalmaz
   carve(cx, cy, cz, fx, fz, R, W, sink, soft, mark) {
+    if (this.rc > 0.4) return; // çok büyük arazide iz gözleri tekerden geniş kalır
     const n = this.rn, c = this.rc, H = this.half, l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const reach = Math.hypot(R, W / 2) + 0.2, hw = W / 2 + 0.03;
     const i0 = Math.max(0, Math.floor((cx - reach + H) / c)), i1 = Math.min(n - 1, Math.ceil((cx + reach + H) / c)), j0 = Math.max(0, Math.floor((cz - reach + H) / c)), j1 = Math.min(n - 1, Math.ceil((cz + reach + H) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -55,7 +56,10 @@ class Terrain {
     }
     this.dirty.push([i0, j0, i1 + 1, j1 + 1]);
   }
+  // yol kenarına uzaklık, düğümler arası doğrusal (yalnız t.kenar olan pistlerde)
+  kenarda(x, z) { const n = this.n, N = n + 1, K = this.kenar; let u = (x + this.half) / this.cell, v = (z + this.half) / this.cell; u = u < 0 ? 0 : u > n - 1e-6 ? n - 1e-6 : u; v = v < 0 ? 0 : v > n - 1e-6 ? n - 1e-6 : v; const i = u | 0, j = v | 0, k = i + j * N, a = u - i, b = v - j; return (K[k] + (K[k + 1] - K[k]) * a) * (1 - b) + (K[k + N] + (K[k + N + 1] - K[k + N]) * a) * b; }
   surf(x, z) {
+    if (this.kenar && this.kenarda(x, z) < 0) { const f = v => { const q = Math.round((v + this.half) / this.cell); return q < 0 ? 0 : q > this.n ? this.n : q; }; return this.ic[f(x) + f(z) * (this.n + 1)]; }
     if (this.sf) { const m = this.n * 2, c = this.cell / 2; let i = Math.floor((x + this.half) / c), j = Math.floor((z + this.half) / c); i = i < 0 ? 0 : i >= m ? m - 1 : i; j = j < 0 ? 0 : j >= m ? m - 1 : j; return this.sf[i + j * m]; }
     const n = this.n; let i = Math.floor((x + this.half) / this.cell), j = Math.floor((z + this.half) / this.cell);
     i = i < 0 ? 0 : i >= n ? n - 1 : i; j = j < 0 ? 0 : j >= n ? n - 1 : j; return this.s[i + j * n];
@@ -74,6 +78,7 @@ class Terrain {
   }
   // iki nokta arasını w yarı genişliğinde boyar; en az bir göze her zaman boyanır
   serit(ax, az, bx, bz, w, val) {
+    this.kenar = null; // elle boyanınca hazır yol kenarı geçersizdir
     const H = this.half, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
     for (const [S, m] of [[this.s, this.n], [this.sf, this.n * 2]]) { if (!S) continue; const c = 2 * H / m, r = Math.max(w, c * 0.75), f = v => Math.floor((v + H) / c), i0 = Math.max(0, f(Math.min(ax, bx) - r)), i1 = Math.min(m - 1, f(Math.max(ax, bx) + r)), j0 = Math.max(0, f(Math.min(az, bz) - r)), j1 = Math.min(m - 1, f(Math.max(az, bz) + r));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * c - H - ax, z = (j + 0.5) * c - H - az, u = clamp01((x * dx + z * dz) / L); if (Math.hypot(x - dx * u, z - dz * u) < r) S[i + j * m] = val; } }
@@ -305,7 +310,7 @@ class World {
     if (Array.isArray(d.sf) && t.cell < 1) { const m = 4 * d.n * d.n, S = new Uint8Array(m); let p = 0; for (let i = 0; i < d.sf.length && p < m; i += 2) { const l = Math.max(0, d.sf[i + 1] | 0); S.fill(Math.max(0, Math.min(SURF.length - 1, d.sf[i] | 0)), p, p + l); p += l; } if (p === m) t.sf = S; }
     this.terrain = t; this.path = null; this.stuck = null; this.drift = false; this.kok = typeof d.kok === 'string' && Object.hasOwn(COURSES, d.kok) ? d.kok : null; this.objs = []; this.start = { x: +d.start.x || 0, z: +d.start.z || 0, yaw: +d.start.yaw || 0 };
     for (const o of d.objs) if (PIECES[o.type]) this.add(o.type, +o.x || 0, +o.z || 0, +o.yaw || 0, { dy: +o.dy || 0, w: +o.w, h: +o.h, l: +o.l, seed: o.seed | 0 });
-    this.golSabit(); this.rebuild();
+    this.bant = COURSES[this.kok]?.bant?.() || null; this.terrain.uzak = COURSES[this.kok]?.uzak; this.golSabit(); this.rebuild();
   }
 }
 
@@ -379,5 +384,5 @@ const COURSES = {
   } },
   bos: { name: 'Boş düzlük (kendin yap)', build(w) { w.terrain = new Terrain(200, 1); w.start = { x: 0, z: -20, yaw: 0 }; const nz = noise2(8); fillTerrain(w.terrain, () => 0, (x, z) => nz(x / 9, z / 9) > 0.5 ? 0 : 1); } },
 };
-function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; w.drift = false; w.kok = id; COURSES[id].build(w); w.golSabit(); w.rebuild(); }
+function loadCourse(w, id) { w.objs = []; w.path = null; w.stuck = null; w.drift = false; w.kok = id; COURSES[id].build(w); w.bant = COURSES[id].bant?.() || null; w.terrain.uzak = COURSES[id].uzak; w.golSabit(); w.rebuild(); }
 if (typeof module !== 'undefined') module.exports = { SURF, MAT, Terrain, World, PIECES, COURSES, fillTerrain, noise2, smooth, rng, ova, loadCourse, convexPolys };
