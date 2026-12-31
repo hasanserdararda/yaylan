@@ -134,7 +134,7 @@ class View {
     const i = new Image(); i.onload = () => { try {
       const c = document.createElement('canvas'); c.width = N * 3; c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
       for (let k = 0; k < K; k++) { x.drawImage(i, 0, k * N, N * 3, N, 0, 0, N * 3, N); const p = x.getImageData(0, 0, N * 3, N).data, W = N * 3, g = [260, 340, 300, 330, 300, 260, 260][k] / 255; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const o = (k * N * N + b * N + a) * 4, h = (u, v) => p[((u & 511) + (v & 511) * W) * 4]; d[o] = clamp(128 - (h(a + 1, b) - h(a - 1, b)) * g, 0, 255); d[o + 1] = clamp(128 - (h(a, b + 1) - h(a, b - 1)) * g, 0, 255); d[o + 2] = p[(a + N + b * W) * 4]; d[o + 3] = p[(a + 2 * N + b * W) * 4]; } }
-      t.needsUpdate = true; } catch { } }; i.src = 'img/zemin.jpg?v=40';
+      t.needsUpdate = true; } catch { } }; i.src = 'img/zemin.jpg?v=41';
   }
   sky() {
     const T = THREE, m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: this.dU = { nTex: { value: this.nTex }, uB: { value: 0 }, uN: { value: 0 } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D nTex; uniform float uB,uN; void main(){ vec3 n=normalize(d); float h=max(n.y,0.); vec3 c=mix(vec3(.50,.64,.69),vec3(.11,.27,.52),pow(h,.55)); float s=max(dot(n,normalize(vec3(34.,52.,-26.))),0.); c+=vec3(1.,.72,.4)*(pow(s,8.)*.16+pow(s,900.)*9.);

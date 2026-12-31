@@ -64,7 +64,7 @@ function control(v, I, dt) { // istek → gaz/fren. Hız sınırı ve sabit hız
     const V = sp * dirn, e = (T - V) / (0.6 + T * 0.35); c.i = clamp(c.i + e * dt * 0.9, 0, 1); const u = clamp(e * 1.1 + c.i, 0, 1); thr = Math.min(thr, u); if (e < -0.12) { brk = Math.max(brk, clamp((-e - 0.12) * 0.9, 0, 0.7)); c.i *= 1 - Math.min(1, dt * 4); }
   } else c.i = Math.max(0, c.i - dt * 2);
   if (O.holdB && !thr && !brk && Math.abs(sp) < 0.5) brk = 1;
-  let st = !I.steer && O.steady && !editing ? v.steady() : I.steer; v.in.hb = I.hb; if (O.yardim && !world.drift && dirn > 0) [st, thr] = v.yardim(st, thr, dt);
+  let st = !I.steer && O.steady && !editing ? v.steady() : I.steer; v.in.hb = I.hb; if (O.yardim && !world.drift && dirn > 0) { let f; [st, thr, f] = v.yardim(st, thr, dt, !!I.steer); brk = Math.max(brk, f); }
   v.in = { thr, brk, hb: I.hb, steer: st };
 }
 function shift(d) { if (car.P.autoG) { car.P.autoG = false; toast('Elle vitese geçildi'); panel(); } if (!car.shift(d)) toast(d < 0 && car.gear > 1 ? 'Bu hızda motor devri aşar, önce yavaşla' : 'Önce dur, sonra yön değiştir'); }
@@ -224,7 +224,7 @@ function panel() {
     if (Object.keys(all).length) out.push(el('h3', { textContent: 'Kayıtlı ayarlar' })); for (const [n, d] of Object.entries(all)) out.push(el('div', { className: 'row', style: 'margin-bottom:4px' }, btn(n, false, () => { apply(d); toast('Yüklendi: ' + n); }), btn('Sil', false, () => { delete all[n]; store.set('setups', all); panel(); })));
     out.push(el('h3', { textContent: 'Metin olarak taşı' }), ta, el('div', { className: 'row' }, btn('Metni göster', false, () => { ta.value = JSON.stringify({ ...P, m: car.look.m }); ta.select(); navigator.clipboard?.writeText(ta.value).then(() => toast('Panoya kopyalandı'), () => { }); }), btn('Metinden yükle', false, () => { try { const d = JSON.parse(ta.value); if (!d || typeof d !== 'object' || !d.f || !d.r) throw 0; apply(d); toast('Ayar yüklendi'); } catch { toast('Bu metin bir araç ayarı değil'); } })));
   } else { if (O.tab === 'motor') out.push(el('h3', { textContent: 'Hazır kurulum' }), el('div', { className: 'row', style: 'margin-bottom:4px' }, btn('Fabrika', false, () => setupAs(0), 'Motor, direksiyon ve lastik basıncını fabrikaya döndürür'), btn('Drift', false, () => setupAs(1), 'Arkadan itiş, kilitli arka diferansiyel, çok dönen direksiyon, bol tork'), btn('Ses ayarlarına git', false, () => { O.tab = 'ses'; panel(); save(); })));
-    if (O.tab === 'fren') out.push(row(['yardim', 'Viraj yardımı', 'sw', null, 'Hızlı giderken direksiyonu lastiğin tutabileceği kadar çevirir, araç kayarsa toplar. Drift pistinde ve el freni çekiliyken karışmaz.'], () => O.yardim, v => { O.yardim = v; save(); }));
+    if (O.tab === 'fren') out.push(row(['yardim', 'Viraj yardımı', 'sw', null, 'Hızlı giderken direksiyonu lastiğin tutabileceği kadar çevirir, basılı tutarsan dönebilmen için hafifçe yavaşlatır, araç kayarsa toplar. Drift pistinde ve el freni çekiliyken karışmaz.'], () => O.yardim, v => { O.yardim = v; save(); }));
     out.push(...list(PARAMS[O.tab].items)); }
   B.replaceChildren(...out); B.scrollTop = sc; UI.tab(O.tab);
 }
