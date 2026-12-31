@@ -150,7 +150,7 @@ const MODS = [
   ['bar', 'Far barı', 'gor', [['Yok', ''], ['Takılı', 'Farları açınca gece daha uzağı aydınlatır']]],
   ['snork', 'Şnorkel', 'gor', [['Fabrika', ''], ['Takılı', 'Motor havayı tavandan alır, derin suda susmaz', P => { P.snork = true; }]]],
   ['vinc', 'Vinç', 'gor', [['Standart', ''], ['Güçlü', 'Halatı yüzde 60 daha güçlü sarar. +30 kg', P => { P.mass += 30; P.comZ += 0.02; }]]],
-  ['kit', 'Yükseltme', 'perf', [['Fabrika', ''], ['4 cm', 'Altı daha az vurur, virajda biraz daha yatar', P => iki(P, a => { a.lift += 40; a.droop += 20; })], ['8 cm', 'Yüksek engelleri aşar, devrilmeye daha yatkın olur', P => iki(P, a => { a.lift += 80; a.droop += 40; })]]],
+  ['kit', 'Yükseklik (cm)', 'perf', [['Fabrika', ''], ['+4', 'Altı daha az vurur, virajda biraz daha yatar', P => iki(P, a => { a.lift += 40; a.droop += 20; })], ['+8', 'Yüksek engelleri aşar, devrilmeye daha yatkın olur', P => iki(P, a => { a.lift += 80; a.droop += 40; })], ['+15', 'Büyük kayaları aşar, virajda dikkat ister', P => iki(P, a => { a.lift += 150; a.droop += 40; })], ['+35', 'Dev görünür, çok kolay devrilir', P => iki(P, a => { a.lift += 350; a.droop += 40; })], ['−10', 'Asfaltta dengeli, arazide altı vurur', P => iki(P, a => { a.lift -= 100; })]]],
   ['tekerlek', 'Lastik', 'perf', [['Fabrika', ''], ['Yol', 'Asfaltta daha iyi tutunur, çamurda zorlanır', P => { P.mu *= 1.1; P.lat *= 1.15; P.tread = Math.min(P.tread, 0.1); }], ['Arazi', 'Biraz büyük ve dişli. Toprakta iyi, asfaltta idare eder', P => { P.R *= 1.05; P.W *= 1.08; P.mUns *= 1.12; P.tread = Math.max(P.tread, 0.65); }], ['Çamur', 'Büyük ve derin dişli. Çamurda çok iyi, asfaltta kaygan', P => { P.R *= 1.1; P.W *= 1.15; P.mUns *= 1.25; P.tread = 1; }]]],
   ['sok', 'Amortisör', 'perf', [['Fabrika', ''], ['Konfor', 'Yumuşak ve yaylı', P => iki(P, a => { a.k *= 0.88; a.cb *= 0.8; a.cr *= 0.85; })], ['Arazi', 'Uzun yol, sert darbede daha sakin', P => iki(P, a => { a.cb *= 1.25; a.cr *= 1.3; a.bump += 25; a.droop += 25; })], ['Spor', '2 cm alçak ve sert, virajda az yatar', P => iki(P, a => { a.k *= 1.35; a.cb *= 1.45; a.cr *= 1.45; a.arb = a.arb * 1.4 + 2; a.lift -= 20; })]]],
   ['kilit', 'Diferansiyel', 'perf', [['Fabrika', ''], ['Yarım kilit', 'Bir teker boşa dönünce gücün bir kısmı ötekine gider', P => kilitle(P, 0.5)], ['Tam kilit', 'Teker havada kalsa da çeker, asfaltta dönmeyi zorlaştırır', P => kilitle(P, 1)]]],
@@ -170,6 +170,18 @@ function modGec(P, id, m0, m1) {
   const A = modSetup(id, m0), B = modSetup(id, m1), it = Object.fromEntries([...Object.values(PARAMS).flatMap(g => g.items), ...AXLE_PARAMS].map(i => [i[0], i]));
   const f = (p, a, b) => { for (const k in a) { if (k === 'f' || k === 'r') { if (p[k]) f(p[k], a[k], b[k]); continue; } if (a[k] === b[k] || p[k] === undefined) continue; if (typeof a[k] !== 'number' || Math.abs(p[k] - a[k]) < 1e-3) p[k] = b[k]; else { const i = it[k]; p[k] = +Math.min(i[3], Math.max(i[2], p[k] + b[k] - a[k])).toFixed(4); } } }; f(P, A, B); return P;
 }
+// Parçanın sahip olduğu ayarlar: parça seçilince bunlar parçanın değerine gelir. Ayar sayfaları da aynı değerleri gösterir, ikinci bir kopya yoktur.
+const ANA = { kit: ['f.lift', 'r.lift'], sok: ['f.k', 'r.k', 'f.cb', 'r.cb', 'f.cr', 'r.cr', 'f.arb', 'r.arb', 'f.bump', 'r.bump'], tekerlek: ['R', 'W', 'mu', 'lat', 'mUns', 'tread'], kilit: ['df', 'dr'], motor: ['tq', 'turbo'] };
+const yol = (P, y) => { const [a, k] = y.split('.'); return k ? [P[a], k] : [P, a]; }, oku = (P, y) => { const [o, k] = yol(P, y); return o[k]; };
+// parçanın ayarı elle değiştirilmiş mi
+const parcaElle = (P, id, m, k) => { const F = modSetup(id, m); return !!ANA[k]?.some(y => Math.abs(oku(P, y) - oku(F, y)) > 1e-3); };
+const parcaYaz = (P, F, k, d) => { for (const y of ANA[k]) { const [o, n] = yol(P, y), i = AXLE_PARAMS.find(q => q[0] === n) || Object.values(PARAMS).flatMap(g => g.items).find(q => q[0] === n), v = oku(F, y) + (Number.isFinite(d?.[y]) ? d[y] : 0); o[n] = +Math.min(i[3], Math.max(i[2], v)).toFixed(4); } };
+// parça değiştir. H: her seçeneğin üstüne yapılan ince ayar; o seçeneğe dönünce geri gelir, hiçbir şey kaybolmaz
+function parcaTak(P, id, m0, m1, H = {}) {
+  const A = modSetup(id, m0), B = modSetup(id, m1), D = Object.keys(ANA).filter(k => (m0[k] || 0) !== (m1[k] || 0));
+  for (const k of D) { const a = k + (m0[k] || 0); if (parcaElle(P, id, m0, k)) H[a] = Object.fromEntries(ANA[k].map(y => [y, +(oku(P, y) - oku(A, y)).toFixed(4)])); else delete H[a]; }
+  modGec(P, id, m0, m1); for (const k of D) parcaYaz(P, B, k, H[k + (m1[k] || 0)]); return P;
+}
 // görünüm: gövde rengi, jant biçimi ve jant rengi. Boş alan fabrika görünümüdür
 const PAINT = [['Beyaz', 0xeeece6], ['Gümüş', 0xaeb4b8], ['Füme', 0x43484c], ['Siyah', 0x17181a], ['Bordo', 0x6e1522], ['Kırmızı', 0xb3211c], ['Turuncu', 0xd2611f], ['Sarı', 0xe0a71c], ['Bej', 0xc9b48c], ['Yeşil', 0x2f5a3c], ['Turkuaz', 0x2f8587], ['Mavi', 0x1f5c9e], ['Lacivert', 0x1b2a4a], ['Mor', 0x4d2f7d]];
 const RIMS = { celik: ['Çelik', { disc: 10, hole: 0.1 }], kapak: ['Tam kapak', { disc: 20, hole: 0.045, cap: true }], bes: ['Düz kollu', { n: 5, w: 0.3 }], cift: ['Çift kollu', { n: 10, w: 0.13, pair: 0.16 }], sekiz: ['Sekiz kollu', { n: 8, w: 0.17 }], tel: ['İnce kollu', { n: 18, w: 0.07 }], derin: ['Derin', { n: 6, w: 0.24, cukur: 45, dudak: 34 }], ye: ['Y kollu', { n: 6, w: 0.17, catal: 1 }], pervane: ['Pervane', { n: 9, w: 0.17, bukum: 32 }], ag: ['Ağ', { n: 10, w: 0.075, ag: 1, bukum: 26 }], yildiz: ['Yıldız', { n: 5, w: 0.42, sivri: 1 }] };
@@ -183,4 +195,4 @@ function lookBody(id, look) { const B = CARS[id].body, L = cleanLook(look), K = 
 function makeSetup(id) { const c = CARS[id]; return Object.assign({}, BASE, c.P, { car: id, cutRPM: c.P.rpmMax ?? BASE.rpmMax, f: AX(c.f), r: AX(c.r) }); }
 // Play sürümünde marka adı geçmez
 if (typeof navigator !== 'undefined' && / YaylanApp\//.test(navigator.userAgent || '')) { CARS.tofas.name = 'Köşeli sedan'; CARS.broadway.name = 'Doksanlar sedanı'; CARS.toros.name = 'Yetmişler sedanı'; }
-if (typeof module !== 'undefined') module.exports = { RIMS, JANT, AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody, MODS, cleanMods, KORNA, modSetup, modGec };
+if (typeof module !== 'undefined') module.exports = { RIMS, JANT, AXLE_PARAMS, PARAMS, CARS, makeSetup, cleanLook, lookBody, MODS, cleanMods, KORNA, modSetup, modGec, ANA, parcaElle, parcaYaz, parcaTak };
